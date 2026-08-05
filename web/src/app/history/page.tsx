@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from "react";
 import { fetchCustomerHistory, EvaluationReport } from "@/lib/api";
-import { Search, History, ShieldCheck, Award } from "lucide-react";
+import { Search, History, Award, BarChart2, X, Lock, ShieldAlert, Sparkles, CheckCircle2 } from "lucide-react";
 
 export default function HistoryPage() {
   const [searchFilter, setSearchFilter] = useState("");
   const [evaluations, setEvaluations] = useState<EvaluationReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCall, setSelectedCall] = useState<EvaluationReport | null>(null);
+  const [statsModalCall, setStatsModalCall] = useState<EvaluationReport | null>(null);
 
   const loadData = async (query?: string) => {
     setLoading(true);
@@ -51,7 +52,7 @@ export default function HistoryPage() {
             <span>Customer Call History Inspector</span>
           </h1>
           <p className="text-slate-300 mt-2 text-sm sm:text-base max-w-3xl">
-            Search customer interaction records with fuzzy query matching. Filter by customer names, status tags ("Partially Resolved"), judge modes ("Dual Judge"), or score thresholds ("above 80%").
+            Search customer interaction records with fuzzy query matching. Filter by Customer Names, Agent Names ("Alex"), Status Tags ("Partially Resolved"), Judge Modes ("Dual Judge"), or Score Thresholds ("above 80%").
           </p>
         </div>
 
@@ -62,7 +63,7 @@ export default function HistoryPage() {
               type="text"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Search e.g. Customer A, Dual Judge, Partially Resolved, above 80%..."
+              placeholder="Search e.g. Alex, Customer A, Dual Judge, Partially Resolved, above 80%..."
               className="w-full pl-12 pr-4 py-3 rounded-2xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 placeholder-slate-400"
             />
           </div>
@@ -96,7 +97,7 @@ export default function HistoryPage() {
         <div className="text-center py-16 text-slate-500 font-semibold">Loading call history database...</div>
       ) : evaluations.length === 0 ? (
         <div className="text-center py-16 bg-white rounded-3xl border border-slate-200 text-slate-500 font-medium">
-          No customer call records match your search criteria. Try searching for "Customer A", "Dual Judge", "Partially Resolved", or "above 50%".
+          No customer call records match your search criteria. Try searching for "Alex", "Customer A", "Dual Judge", "Partially Resolved", or "above 50%".
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -112,7 +113,7 @@ export default function HistoryPage() {
                   <div
                     key={ev.conversation_id}
                     onClick={() => setSelectedCall(ev)}
-                    className={`p-4 rounded-2xl cursor-pointer transition-all border space-y-2 ${
+                    className={`p-4 rounded-2xl cursor-pointer transition-all border space-y-3 ${
                       isSelected
                         ? "bg-sky-50 border-sky-300 ring-2 ring-sky-500/20 shadow-md"
                         : "bg-slate-50/60 border-slate-200/80 hover:bg-slate-100/80"
@@ -132,14 +133,21 @@ export default function HistoryPage() {
                       <div>👨‍💼 Agent: <strong>{ev.agent_name || "Agent"}</strong></div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
                       <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-sky-100 text-sky-800">
                         {ev.resolution_status}
                       </span>
-                      <span className="text-[10px] font-bold text-slate-500 flex items-center space-x-1">
-                        <Award className="w-3 h-3 text-indigo-500" />
-                        <span>{judgeTag}</span>
-                      </span>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setStatsModalCall(ev);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-sky-700 text-white text-[11px] font-bold flex items-center space-x-1 transition-all cursor-pointer shadow-sm"
+                      >
+                        <BarChart2 className="w-3 h-3 text-sky-400" />
+                        <span>View Call Stats</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -155,16 +163,17 @@ export default function HistoryPage() {
                   <div>
                     <h2 className="text-2xl font-black text-slate-900">Call #{selectedCall.conversation_id}</h2>
                     <p className="text-xs text-slate-500 mt-1">
-                      Customer: <strong>{selectedCall.customer_name}</strong> ({selectedCall.customer_id}) | Order: <strong>{selectedCall.order_id || "N/A"}</strong>
+                      Customer: <strong>{selectedCall.customer_name}</strong> ({selectedCall.customer_id}) | Agent: <strong>{selectedCall.agent_name}</strong>
                     </p>
                   </div>
                   <div className="flex items-center space-x-3">
-                    <span className="px-3.5 py-1.5 rounded-xl bg-indigo-50 font-extrabold text-xs text-indigo-700 border border-indigo-200">
-                      {getJudgeTag(selectedCall)}
-                    </span>
-                    <span className="px-3.5 py-1.5 rounded-xl bg-slate-100 font-extrabold text-xs text-sky-700 border border-slate-200">
-                      {selectedCall.resolution_status}
-                    </span>
+                    <button
+                      onClick={() => setStatsModalCall(selectedCall)}
+                      className="px-3.5 py-1.5 rounded-xl bg-slate-900 text-sky-400 font-extrabold text-xs flex items-center space-x-1.5 hover:bg-slate-800 transition-all cursor-pointer shadow-md"
+                    >
+                      <BarChart2 className="w-4 h-4" />
+                      <span>Call Analytics Stats</span>
+                    </button>
                     <span className="px-3.5 py-1.5 rounded-xl bg-emerald-600 font-extrabold text-xs text-white">
                       Score: {selectedCall.overall_score} / 100
                     </span>
@@ -194,6 +203,89 @@ export default function HistoryPage() {
               </div>
             ) : (
               <div className="text-center py-20 text-slate-400">Select a call record from the left list to inspect details.</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Call Specific Stats Modal */}
+      {statsModalCall && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 rounded-2xl bg-sky-100 flex items-center justify-center text-sky-600">
+                  <BarChart2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-black text-slate-900">Call Performance Analytics</h3>
+                  <p className="text-xs text-slate-500">Call #{statsModalCall.conversation_id} | Agent: {statsModalCall.agent_name}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setStatsModalCall(null)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            {/* Quick KPI Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <div className="text-[10px] uppercase font-bold text-slate-400">Overall Score</div>
+                <div className="text-xl font-black text-sky-600">{statsModalCall.overall_score} / 100</div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <div className="text-[10px] uppercase font-bold text-slate-400">Resolution</div>
+                <div className="text-xs font-black text-emerald-600 mt-1">{statsModalCall.resolution_status}</div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <div className="text-[10px] uppercase font-bold text-slate-400">PII Entities Masked</div>
+                <div className="text-xl font-black text-indigo-600">{statsModalCall.redaction_log.length}</div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <div className="text-[10px] uppercase font-bold text-slate-400">Flagged Issues</div>
+                <div className="text-xl font-black text-amber-600">{statsModalCall.flagged_issues.length}</div>
+              </div>
+            </div>
+
+            {/* 10 Metric Detailed Breakdown */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">10-Metric Score Breakdown</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {Object.entries(statsModalCall.metric_scores).map(([k, v]) => (
+                  <div key={k} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="font-bold text-slate-700 capitalize">{k.replace(/_/g, " ")}</span>
+                      <span className="font-black text-slate-900">{v} / 100</span>
+                    </div>
+                    <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          v >= 80 ? "bg-emerald-500" : (v >= 60 ? "bg-amber-500" : "bg-rose-500")
+                        }`}
+                        style={{ width: `${v}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Judge Agreement Details */}
+            {statsModalCall.judge_agreement && (
+              <div className="p-4 rounded-2xl bg-slate-900 text-white space-y-2">
+                <div className="text-xs font-bold text-sky-400 uppercase tracking-wider flex items-center space-x-2">
+                  <Award className="w-4 h-4" />
+                  <span>Judge Architecture: {getJudgeTag(statsModalCall)}</span>
+                </div>
+                <div className="text-xs text-slate-300">
+                  Primary LLM: <strong className="text-white">Groq Llama-3.3</strong>
+                  {statsModalCall.judge_agreement.secondary_judge && <span> | Secondary: <strong className="text-white">Gemini Flash</strong></span>}
+                  {statsModalCall.judge_agreement.tertiary_judge && <span> | Tertiary: <strong className="text-white">Ollama Llama3</strong></span>}
+                </div>
+              </div>
             )}
           </div>
         </div>

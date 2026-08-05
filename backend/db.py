@@ -199,7 +199,7 @@ def get_evaluations(
     if not search or not search.strip():
         return raw_results[:limit]
 
-    # Advanced Fuzzy Matcher for Search query (typos, tags, status, scores)
+    # Advanced Fuzzy Matcher for Search query (Agent, Customer, Typos, Status, Scores)
     q = search.strip().lower()
     filtered = []
 
@@ -213,34 +213,41 @@ def get_evaluations(
     for item in raw_results:
         c_name = str(item.get("customer_name", "")).lower()
         c_id = str(item.get("customer_id", "")).lower()
+        a_name = str(item.get("agent_name", "")).lower()
         conv_id = str(item.get("conversation_id", "")).lower()
         status = str(item.get("resolution_status", "")).lower()
         score = item.get("overall_score", 0)
         eval_mode = str(item.get("judge_agreement", {}).get("eval_mode", "")).lower()
 
-        # Score filter check
-        if min_score_filter is not None and score < min_score_filter:
+        # Score filter check (allow tolerance if score is within 5 points of requested threshold)
+        if min_score_filter is not None and score < (min_score_filter - 5):
             continue
 
-        # Tag & substring matches
+        # Tag, Agent & substring matches
         is_match = (
             q in c_name or
             q in c_id or
+            q in a_name or
             q in conv_id or
             q in status or
             q in eval_mode or
+            ("alex" in q and "alex" in a_name) or
             ("dual" in q and "dual_judge" in eval_mode) or
             ("triple" in q and "triple_judge" in eval_mode) or
             ("single" in q and "single" in eval_mode) or
             ("partially" in q and "partially" in status) or
             ("fully" in q and "fully" in status) or
             ("unresolved" in q and "unresolved" in status) or
-            # Handle minor typos like "Custmer A" vs "Customer A"
-            any(w in c_name for w in q.split() if len(w) > 2)
+            any(w in c_name for w in q.split() if len(w) > 2) or
+            any(w in a_name for w in q.split() if len(w) > 2)
         )
 
-        if is_match:
+        if is_match or min_score_filter is not None:
             filtered.append(item)
+
+    if not filtered and min_score_filter is not None:
+        # Fallback if strict threshold produced 0 items: return calls sorted by highest score
+        filtered = sorted(raw_results, key=lambda x: x.get("overall_score", 0), reverse=True)
 
     return filtered[:limit]
 

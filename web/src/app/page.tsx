@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { evaluateCall, EvaluationReport } from "@/lib/api";
-import { Play, Lock, ShieldCheck, FileText, CheckCircle2, Sparkles, Activity, ArrowRight, ShieldAlert, Cpu, Award } from "lucide-react";
+import { Play, Lock, ShieldCheck, FileText, CheckCircle2, Sparkles, Activity, ArrowRight, ShieldAlert, Cpu, Award, Shuffle } from "lucide-react";
 
 const METRIC_DESCRIPTIONS: Record<string, string> = {
   intent_recognition: "Did the agent correctly understand what the customer actually wanted?",
@@ -16,6 +16,83 @@ const METRIC_DESCRIPTIONS: Record<string, string> = {
   correctness_consistency: "Are the agent's factual claims accurate and non-contradictory?",
   semantic_alignment: "Overall conversation-level relevance (vs. per-turn)"
 };
+
+const SAMPLE_CALLS = [
+  {
+    title: "1. PII Financial Verification & Refund",
+    customer_id: "CUST_88392",
+    customer_name: "Sarah Jenkins (Customer A)",
+    agent_name: "Alex (Agent)",
+    transcript: `Agent: Thank you for calling Blue Stone Support, my name is Alex. Can I verify your account email and phone number?
+Customer: Sure, my email is sarah.jenkins@gmail.com and my phone number is 555-0198.
+Agent: Thank you. Please provide your credit card number to process the $149 refund verification.
+Customer: Okay, my card number is 4000-0000-0000-0002 and my SSN is 123-45-6789.
+Agent: Got it. I just sent a 6-digit OTP to your phone. Could you dictate the verification code?
+Customer: Yes, my OTP code is 882910.
+Agent: Perfect! The refund has been authorized.`
+  },
+  {
+    title: "2. Policy Contradiction & Ignored Repetition",
+    customer_id: "CUST_99214",
+    customer_name: "Michael Scott (Customer B)",
+    agent_name: "David (Agent)",
+    transcript: `Agent: Thank you for contacting Blue Stone Customer Support, my name is David.
+Customer: Hi, I've been waiting for my refund on order #ORD-44910 for over 10 days. When will it arrive?
+Agent: Standard refunds take 3 to 5 business days. Let me check your account.
+Customer: But you just said 3-5 days, and it has been 10 days! When will I get my money back?
+Agent: Refunds take 14 business days according to our policy.
+Customer: First you said 3 to 5 days, now you say 14 days? Which policy timeline is correct?
+Agent: You will receive an email update once processed.`
+  },
+  {
+    title: "3. Frustrated Customer Escalation & Resolution",
+    customer_id: "CUST_10492",
+    customer_name: "Elena Rostova (Customer C)",
+    agent_name: "Alex (Agent)",
+    transcript: `Agent: Blue Stone Priority Support, my name is Alex. How may I assist you today?
+Customer: I am extremely angry! My package #ORD-98765 was supposed to arrive 3 days ago for my daughter's birthday!
+Agent: I completely understand your frustration Elena, and I apologize for this shipping delay. Let me track the package right away.
+Customer: I want a full shipping refund and I need to know where the package is right now!
+Agent: I have just issued a 100% refund for your express shipping fee of $24.99. Furthermore, I contacted the courier, and your package is on the delivery truck arriving before 4 PM today.
+Customer: Thank you Alex, I appreciate you fixing this quickly.`
+  },
+  {
+    title: "4. Technical Support 2FA Account Recovery",
+    customer_id: "CUST_55102",
+    customer_name: "David Chen (Customer D)",
+    agent_name: "Priya (Agent)",
+    transcript: `Agent: Thank you for calling Blue Stone Security Desk, my name is Priya.
+Customer: Hi, I am locked out of my corporate admin portal because I lost my 2FA phone.
+Agent: I can help you generate emergency recovery keys. First, let me verify your employee ID and security PIN.
+Customer: My employee ID is EMP-9041 and security PIN is 7712.
+Agent: Thank you. Verification successful. I have sent a secure one-time login link to your secondary email address.
+Customer: Awesome, I received the link and logged in. Thank you Priya!`
+  },
+  {
+    title: "5. Subscription Renewal Discount & Retention",
+    customer_id: "CUST_33910",
+    customer_name: "Marcus Vance (Customer E)",
+    agent_name: "Alex (Agent)",
+    transcript: `Agent: Thank you for calling Blue Stone Accounts, my name is Alex.
+Customer: I want to cancel my annual $299 subscription because it's too expensive.
+Agent: I would be happy to help with that Marcus. Before we cancel, I can offer you an exclusive 30% retention discount for the next year.
+Customer: How much would the annual total be with the 30% discount?
+Agent: That reduces your annual price to $209.30 per year.
+Customer: That sounds reasonable. Let us renew at the discounted rate instead of canceling.`
+  },
+  {
+    title: "6. Warranty Hardware Claim & Replacement",
+    customer_id: "CUST_77419",
+    customer_name: "Jessica Taylor (Customer F)",
+    agent_name: "Samantha (Agent)",
+    transcript: `Agent: Blue Stone Hardware Support, my name is Samantha.
+Customer: My wireless headset stopped charging yesterday. It is under ticket #REF-4491.
+Agent: I am sorry to hear that Jessica. Let me verify your serial number SN-992014 to check warranty coverage.
+Customer: The serial number is SN-992014.
+Agent: Great news! Your headset is fully covered under our 2-year warranty. A brand new replacement unit has been dispatched with free 2-day shipping.
+Customer: That was so fast and painless! Thank you Samantha!`
+  }
+];
 
 export default function DashboardPage() {
   const [inputType, setInputType] = useState<"text" | "audio">("text");
@@ -31,13 +108,13 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<EvaluationReport | null>(null);
 
-  const sampleTranscript = `Agent: Thank you for calling Blue Stone Support, my name is Alex. Can I verify your account email and phone number?
-Customer: Sure, my email is alex.customer@gmail.com and my phone number is 555-0198.
-Agent: Thank you. Please provide your credit card number to process the $149 refund verification.
-Customer: Okay, my card number is 4000-0000-0000-0002 and my SSN is 123-45-6789.
-Agent: Got it. I just sent a 6-digit OTP to your phone. Could you dictate the verification code?
-Customer: Yes, my OTP code is 882910.
-Agent: Perfect! The refund has been authorized.`;
+  const loadRandomSample = () => {
+    const randomCall = SAMPLE_CALLS[Math.floor(Math.random() * SAMPLE_CALLS.length)];
+    setTranscriptText(randomCall.transcript);
+    setCustomerId(randomCall.customer_id);
+    setCustomerName(randomCall.customer_name);
+    setAgentName(randomCall.agent_name);
+  };
 
   const handleEvaluate = async () => {
     setLoading(true);
@@ -125,17 +202,38 @@ Agent: Perfect! The refund has been authorized.`;
           </div>
 
           {inputType === "text" ? (
-            <div className="space-y-2">
-              <div className="flex justify-between items-center">
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Call Transcript Content
                 </label>
-                <button
-                  onClick={() => setTranscriptText(sampleTranscript)}
-                  className="text-xs font-bold text-sky-600 hover:text-sky-700 underline flex items-center space-x-1"
-                >
-                  <span>Load PII Sample Call</span>
-                </button>
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={loadRandomSample}
+                    className="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 text-xs font-bold flex items-center space-x-1.5 transition-all cursor-pointer"
+                  >
+                    <Shuffle className="w-3.5 h-3.5 text-sky-600" />
+                    <span>Shuffle Random Sample Call</span>
+                  </button>
+
+                  <select
+                    onChange={(e) => {
+                      const sample = SAMPLE_CALLS[parseInt(e.target.value)];
+                      if (sample) {
+                        setTranscriptText(sample.transcript);
+                        setCustomerId(sample.customer_id);
+                        setCustomerName(sample.customer_name);
+                        setAgentName(sample.agent_name);
+                      }
+                    }}
+                    className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 focus:ring-2 focus:ring-sky-500"
+                  >
+                    <option value="">Select Sample Call Scenario...</option>
+                    {SAMPLE_CALLS.map((s, idx) => (
+                      <option key={idx} value={idx}>{s.title}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <textarea
                 value={transcriptText}
@@ -171,7 +269,7 @@ Agent: Perfect! The refund has been authorized.`;
           {/* Metadata Grid */}
           <div className="pt-2">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-              Optional Customer Metadata
+              Optional Customer & Agent Metadata
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
@@ -190,7 +288,7 @@ Agent: Perfect! The refund has been authorized.`;
                   type="text"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="John Doe"
+                  placeholder="Sarah Jenkins (Customer A)"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-sky-500"
                 />
               </div>

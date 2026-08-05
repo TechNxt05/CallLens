@@ -16,13 +16,14 @@ You have access to retrieved customer service call evaluations and transcripts.
 
 Answer the user's query thoroughly using ONLY the provided retrieved call context.
 Always cite specific call IDs using the format [Call #conversation_id] when referencing facts, sentiment, issues, or agent performance.
+When asked about Agent Performance or Agent Quality Scores, clearly state the Agent's Average Quality Score, Total Calls Handled, and Resolution Rate across retrieved calls.
 
 If the context does not contain enough information to answer, state that clearly while summarizing what relevant call data was found.
 """
 
 class RAGEngine:
     """
-    Lightweight RAG Engine powered by Customer-Aware Vector Retrieval + LLM Synthesis.
+    Lightweight RAG Engine powered by Customer & Agent Intent Vector Retrieval + LLM Synthesis.
     Optimized for zero PyTorch overhead on low-memory servers (Render Free Tier 512MB RAM).
     """
     def __init__(self, model_name: str = "tfidf-vector-search"):
@@ -46,7 +47,7 @@ class RAGEngine:
             transcript_text += f"\n  - {t.get('role', 'speaker').upper()}: {t.get('text', '')}"
 
         doc = f"""[Call #{conv_id}]
-Customer Name: {c_name} | Customer ID: {c_id} | Agent: {a_name} | Order ID: {order_id}
+Customer Name: {c_name} | Customer ID: {c_id} | Agent Name: {a_name} | Order ID: {order_id}
 Quality Score: {score}/100 | Resolution Status: {status}
 Topics: {', '.join(topics)}
 Flagged Inconsistencies: {json.dumps(issues)}
@@ -58,7 +59,7 @@ Transcript Snippet:{transcript_text[:1200]}
     def query(
         self,
         user_query: str,
-        top_k: int = 4,
+        top_k: int = 6,
         customer_id_filter: Optional[str] = None
     ) -> Dict[str, Any]:
         all_calls = get_evaluations(limit=100, customer_id=customer_id_filter)
@@ -69,12 +70,23 @@ Transcript Snippet:{transcript_text[:1200]}
                 "retrieved_calls": []
             }
 
-        # Customer Intent Extraction (detect customer names/IDs or aliases like "Customer A", "MSD")
         query_lower = user_query.lower()
+
+        # 1. Customer & Agent Intent Extraction
         requested_customer_name = None
         requested_customer_id = None
+        requested_agent_name = None
 
-        # Check for explicit name mentions
+        # Check for agent mentions like "Alex", "Agent Alex", "quality score of Alex"
+        for c in all_calls:
+            aname = str(c.get("agent_name", "")).strip()
+            # Extract first name e.g. "Alex" from "Alex (Agent)"
+            first_name = aname.split()[0].lower() if aname else ""
+            if (aname and aname.lower() in query_lower) or (first_name and len(first_name) > 2 and first_name in query_lower):
+                requested_agent_name = aname
+                break
+
+        # Check for customer mentions
         for c in all_calls:
             name = str(c.get("customer_name", "")).strip()
             cid = str(c.get("customer_id", "")).strip()
@@ -95,7 +107,7 @@ Transcript Snippet:{transcript_text[:1200]}
                         requested_customer_id = c.get("customer_id")
                         break
 
-        # Filter database records if a specific customer was requested
+        # Filter database records based on intent
         matched_calls = []
         if requested_customer_name or requested_customer_id:
             for c in all_calls:
@@ -104,15 +116,30 @@ Transcript Snippet:{transcript_text[:1200]}
                 if (requested_customer_name and requested_customer_name.lower() in c_name) or (requested_customer_id and requested_customer_id.lower() in c_id):
                     matched_calls.append(c)
 
-        # If customer-specific filter matched calls, prioritize them
-        if matched_calls:
-            target_calls = matched_calls
-        else:
-            target_calls = all_calls
+        if requested_agent_name:
+            agent_calls = [c for c in all_calls if requested_agent_name.lower() in str(c.get("agent_name", "")).lower()]
+            if agent_calls:
+                matched_calls = agent_calls
+
+        target_calls = matched_calls if matched_calls else all_calls
+
+        # Pre-compute Agent Aggregate Stats if query asks about agent performance or scores
+        agent_stats_summary = ""
+        if requested_agent_name or "score" in query_lower or "performance" in query_lower or "agent" in query_lower:
+            agent_names = list(set([c.get("agent_name", "Agent") for c in target_calls]))
+            stat_lines = []
+            for a in agent_names:
+                a_calls = [c for c in target_calls if c.get("agent_name") == a]
+                if a_calls:
+                    avg_sc = round(sum(c.get("overall_score", 0) for c in a_calls) / len(a_calls), 1)
+                    resolved_cnt = sum(1 for c in a_calls if "fully" in str(c.get("resolution_status", "")).lower())
+                    res_rate = round((resolved_cnt / len(a_calls)) * 100, 1)
+                    stat_lines.append(f"- Agent '{a}': Handled {len(a_calls)} calls | Average Quality Score: {avg_sc}/100 | Resolution Rate: {res_rate}%")
+            agent_stats_summary = "Pre-Computed Agent Performance Stats:\n" + "\n".join(stat_lines) + "\n\n"
 
         call_docs = [self._format_call_doc(c) for c in target_calls]
 
-        # Lightweight TF-IDF Vector Semantic Search
+        # TF-IDF Vector Search
         try:
             vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, stop_words="english")
             corpus = [user_query] + call_docs
@@ -133,14 +160,14 @@ Transcript Snippet:{transcript_text[:1200]}
 
         context_str = "\n======================\n".join(retrieved_texts)
 
-        prompt = f"""Retrieved Call Database Context:
+        prompt = f"""{agent_stats_summary}Retrieved Call Database Context:
 ======================
 {context_str}
 ======================
 
 User Query: {user_query}
 
-Answer the query based strictly on the retrieved call context above:"""
+Answer the query based strictly on the retrieved call context and pre-computed agent performance stats above:"""
 
         # Generate RAG response using LLM Provider
         answer = ""
@@ -173,8 +200,10 @@ Answer the query based strictly on the retrieved call context above:"""
 
         if not answer:
             summary_lines = []
+            if agent_stats_summary:
+                summary_lines.append(agent_stats_summary)
             for c in retrieved_calls:
-                summary_lines.append(f"- [Call #{c.get('conversation_id')}] Customer: {c.get('customer_name')} ({c.get('customer_id')}) | Score: {c.get('overall_score')}/100 | Status: {c.get('resolution_status')} | Verdict: {c.get('final_verdict')}")
+                summary_lines.append(f"- [Call #{c.get('conversation_id')}] Agent: {c.get('agent_name')} | Customer: {c.get('customer_name')} ({c.get('customer_id')}) | Score: {c.get('overall_score')}/100 | Status: {c.get('resolution_status')}")
             answer = f"Found {len(retrieved_calls)} relevant calls for your query:\n" + "\n".join(summary_lines)
 
         return {
@@ -184,6 +213,7 @@ Answer the query based strictly on the retrieved call context above:"""
                     "conversation_id": c.get("conversation_id"),
                     "customer_id": c.get("customer_id"),
                     "customer_name": c.get("customer_name"),
+                    "agent_name": c.get("agent_name"),
                     "overall_score": c.get("overall_score"),
                     "resolution_status": c.get("resolution_status"),
                     "final_verdict": c.get("final_verdict")
