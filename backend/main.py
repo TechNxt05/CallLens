@@ -55,16 +55,70 @@ app.add_middleware(
 def startup_db():
     init_db()
 
-# Pipeline singleton instances
-pii_redactor = PIIRedactor()
-sentiment_analyzer = SentimentAnalyzer()
-entity_extractor = EntityExtractor()
-topic_extractor = TopicExtractor()
-embedding_analyzer = EmbeddingAnalyzer()
-consistency_checker = ConsistencyChecker()
-llm_judge = LLMJudge()
-rag_engine = RAGEngine()
-benchmark_runner = STTBenchmarkRunner()
+# Lazy Singleton Pattern for Instant Fast Startup on Render (prevents 502 Bad Gateway)
+_pii_redactor = None
+_sentiment_analyzer = None
+_entity_extractor = None
+_topic_extractor = None
+_embedding_analyzer = None
+_consistency_checker = None
+_llm_judge = None
+_rag_engine = None
+_benchmark_runner = None
+
+def get_pii_redactor():
+    global _pii_redactor
+    if _pii_redactor is None:
+        _pii_redactor = PIIRedactor()
+    return _pii_redactor
+
+def get_sentiment_analyzer():
+    global _sentiment_analyzer
+    if _sentiment_analyzer is None:
+        _sentiment_analyzer = SentimentAnalyzer()
+    return _sentiment_analyzer
+
+def get_entity_extractor():
+    global _entity_extractor
+    if _entity_extractor is None:
+        _entity_extractor = EntityExtractor()
+    return _entity_extractor
+
+def get_topic_extractor():
+    global _topic_extractor
+    if _topic_extractor is None:
+        _topic_extractor = TopicExtractor()
+    return _topic_extractor
+
+def get_embedding_analyzer():
+    global _embedding_analyzer
+    if _embedding_analyzer is None:
+        _embedding_analyzer = EmbeddingAnalyzer()
+    return _embedding_analyzer
+
+def get_consistency_checker():
+    global _consistency_checker
+    if _consistency_checker is None:
+        _consistency_checker = ConsistencyChecker()
+    return _consistency_checker
+
+def get_llm_judge():
+    global _llm_judge
+    if _llm_judge is None:
+        _llm_judge = LLMJudge()
+    return _llm_judge
+
+def get_rag_engine():
+    global _rag_engine
+    if _rag_engine is None:
+        _rag_engine = RAGEngine()
+    return _rag_engine
+
+def get_benchmark_runner():
+    global _benchmark_runner
+    if _benchmark_runner is None:
+        _benchmark_runner = STTBenchmarkRunner()
+    return _benchmark_runner
 
 def _str_val(val: Any, default: str = "") -> str:
     if val is None:
@@ -92,7 +146,6 @@ def health_check():
         "gemini_api_configured": gemini_key,
         "hf_token_configured": hf_token,
         "mongodb_atlas_configured": mongo_uri,
-        "spacy_loaded": entity_extractor.nlp is not None,
         "ollama_host": os.getenv("OLLAMA_HOST", "http://localhost:11434")
     }
 
@@ -176,7 +229,7 @@ async def evaluate_conversation(
     # 2. PII Redaction Pass
     redaction_logs = []
     if bool_redact_pii:
-        turns_dict, redaction_logs = pii_redactor.redact_transcript(turns_dict)
+        turns_dict, redaction_logs = get_pii_redactor().redact_transcript(turns_dict)
 
     # 3. Active Rubric Lookup
     rubric_dict = get_rubric_by_id(str_rubric_id)
@@ -186,11 +239,11 @@ async def evaluate_conversation(
         active_rubric = DEFAULT_RUBRIC
 
     # 4. Parallel NLP Layer & Auto Entity Extraction for Metadata
-    sent_res = sentiment_analyzer.compute_sentiment_trajectory(turns_dict)
-    topic_res = topic_extractor.analyze_conversation_topics(turns_dict)
-    emb_res = embedding_analyzer.analyze_relevance_and_repetition(turns_dict)
-    const_res = consistency_checker.check_consistency(turns_dict)
-    ner_res = entity_extractor.extract_conversation_entities(turns_dict)
+    sent_res = get_sentiment_analyzer().compute_sentiment_trajectory(turns_dict)
+    topic_res = get_topic_extractor().analyze_conversation_topics(turns_dict)
+    emb_res = get_embedding_analyzer().analyze_relevance_and_repetition(turns_dict)
+    const_res = get_consistency_checker().check_consistency(turns_dict)
+    ner_res = get_entity_extractor().extract_conversation_entities(turns_dict)
 
     detected_order_id = _str_val(order_id, "")
     detected_phone = None
@@ -218,7 +271,7 @@ async def evaluate_conversation(
 
     # 5. Multi-Provider LLM Judge Layer
     try:
-        judge_res = llm_judge.evaluate_conversation(
+        judge_res = get_llm_judge().evaluate_conversation(
             turns_dict,
             nlp_context,
             eval_mode=str_eval_mode,
@@ -253,7 +306,7 @@ def chat_rag_query(payload: RAGQueryRequest):
     """
     RAG Call Intelligence Endpoint: Query stored customer calls, transcripts, sentiment, and outcomes.
     """
-    res = rag_engine.query(
+    res = get_rag_engine().query(
         user_query=payload.query,
         top_k=payload.top_k,
         customer_id_filter=payload.customer_id
@@ -291,7 +344,7 @@ async def benchmark_stt_models(
         shutil.copyfileobj(file.file, buffer)
 
     try:
-        res = benchmark_runner.benchmark_models(
+        res = get_benchmark_runner().benchmark_models(
             audio_path=temp_audio_path,
             reference_text=reference_text
         )
