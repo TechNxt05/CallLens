@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { queryRAG, RAGResponse } from "../../lib/api";
+import { queryRAG, RAGResponse } from "@/lib/api";
 import { MessageSquare, Send, Sparkles, BookOpen, Bot, User, Cpu, ChevronRight } from "lucide-react";
 
 interface Message {

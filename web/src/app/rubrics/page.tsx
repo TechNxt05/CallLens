@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { saveRubric, RubricConfig } from "../../lib/api";
+import { saveRubric, RubricConfig } from "@/lib/api";
 import { Sliders, Save, CheckCircle2, AlertCircle, PlusCircle } from "lucide-react";
 
 export default function RubricsPage() {

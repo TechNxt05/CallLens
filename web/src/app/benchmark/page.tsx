@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { API_BASE_URL } from "../../lib/api";
+import { API_BASE_URL } from "@/lib/api";
 import { Activity, Zap, Play, FileText, CheckCircle2, Award } from "lucide-react";
 
 export default function BenchmarkPage() {

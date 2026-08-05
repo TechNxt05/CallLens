@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { fetchCustomerHistory, EvaluationReport } from "../../lib/api";
+import { fetchCustomerHistory, EvaluationReport } from "@/lib/api";
 import { Search, History, User, Calendar, Phone, Award, FileText, CheckCircle2, ChevronRight } from "lucide-react";
 
 export default function HistoryPage() {

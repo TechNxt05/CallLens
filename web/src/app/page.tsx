@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { evaluateCall, EvaluationReport } from "../lib/api";
+import { evaluateCall, EvaluationReport } from "@/lib/api";
 import { Play, Lock, ShieldCheck, AlertTriangle, FileText, CheckCircle2, User, Sparkles, Activity, ArrowRight, ShieldAlert, Cpu } from "lucide-react";
 
 export default function DashboardPage() {
