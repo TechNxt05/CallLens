@@ -1,0 +1,12 @@
+Agent: Hello, welcome to UrbanTech Customer Care. My name is Sarah, how may I help you?
+Customer: Hi, I requested a refund of $149 for my returned smart watch order #ORD-44321 two weeks ago, but I haven't received the credit on my card yet.
+Agent: I am sorry to hear about the delay. Let me pull up your order #ORD-44321.
+Customer: I already called twice last week and both representatives promised it would be processed within 48 hours. Why is it taking so long?
+Agent: Looking at our system, the refund of $149 was approved yesterday. Refunds usually take 3 to 5 business days to reflect on your bank statement.
+Agent: Actually, let me double check... Oh, the refund will take 10 business days to reach your account due to banking clearance.
+Customer: Wait, first you said 3 to 5 days, now you are saying 10 days? Which one is it? I really need this money back.
+Agent: I apologize for the confusion. Standard policy is 3 to 5 days, but international cards take up to 10 days. Since your card is domestic, it will definitely be completed in 3 to 5 business days.
+Customer: Okay, can you send me an email confirmation with the refund reference ID?
+Agent: Yes, I am sending the confirmation email to your registered email address right now with reference ID RFD-88291.
+Customer: Alright, I received the email. Thanks.
+Agent: You're welcome. Thank you for calling UrbanTech.

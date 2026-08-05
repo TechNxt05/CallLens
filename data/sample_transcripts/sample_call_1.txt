@@ -1,0 +1,11 @@
+Agent: Thank you for calling SwiftCare Support, my name is Alex. How can I assist you with your order today?
+Customer: Hi Alex, I placed an order three days ago for a wireless headset, order number ORD-98765, and it still shows as processing. I need it by Friday.
+Agent: I completely understand your urgency, let me check the status of order ORD-98765 for you right away. Could you please verify your registered phone number?
+Customer: Yes, my phone number is 555-0198.
+Agent: Thank you. I can see your order ORD-98765 has completed quality check and is scheduled for expedited dispatch today. You will receive express delivery by Thursday afternoon.
+Customer: That sounds great! Is there any extra charge for the expedited shipping?
+Agent: No extra charge at all, we are upgrading your shipping to express free of cost due to the processing delay.
+Customer: Fantastic, thank you so much Alex!
+Agent: You're very welcome! Is there anything else I can help you with today?
+Customer: No, that's all. Have a great day!
+Agent: Thank you for choosing SwiftCare. Have a wonderful day!
