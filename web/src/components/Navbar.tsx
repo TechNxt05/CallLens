@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { checkHealth, API_BASE_URL } from "../lib/api";
-import { Mic, History, MessageSquare, Sliders, Activity, ActivityIcon, CheckCircle2, AlertCircle } from "lucide-react";
+import { checkHealth } from "../lib/api";
+import { Mic, History, MessageSquare, Sliders, Activity } from "lucide-react";
 
 export function Navbar() {
   const pathname = usePathname();
@@ -33,7 +33,7 @@ export function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 shadow-lg">
+    <header className="sticky top-0 z-50 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Logo */}
         <Link href="/" className="flex items-center space-x-3 group">
@@ -45,12 +45,9 @@ export function Navbar() {
               <span className="font-black text-xl tracking-tight bg-gradient-to-r from-white via-slate-100 to-sky-300 bg-clip-text text-transparent">
                 CallLens
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-sky-500/10 text-sky-400 border border-sky-500/20">
-                PRO
-              </span>
             </div>
             <span className="text-[11px] block text-slate-400 font-medium tracking-wide">
-              CS Intelligence & Quality Scoring
+              Customer Intelligence & Quality Platform
             </span>
           </div>
         </Link>
@@ -77,7 +74,7 @@ export function Navbar() {
           })}
         </nav>
 
-        {/* Backend Status Dot */}
+        {/* Backend Status Indicator */}
         <div className="hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/60 text-xs">
           <span className="relative flex h-2 w-2">
             <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
