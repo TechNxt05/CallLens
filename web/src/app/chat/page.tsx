@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { queryRAG, RAGResponse } from "@/lib/api";
-import { MessageSquare, Send, Sparkles, BookOpen, Bot, User, Cpu, ChevronRight } from "lucide-react";
+import { BookOpen, Bot, User, Send, Sparkles, ChevronRight } from "lucide-react";
 
 interface Message {
   role: "user" | "assistant";
@@ -21,9 +21,9 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
 
   const presets = [
+    "What was the problem of Customer A?",
     "Summarize common customer complaints regarding refund delays.",
-    "Show me calls where the agent contradicted refund policy timelines.",
-    "Find calls for customer 555-0198 or Sarah Jenkins and summarize their resolution status.",
+    "Show me calls where the agent contradicted Blue Stone refund policy timelines.",
   ];
 
   const handleSend = async (queryText?: string) => {
@@ -66,7 +66,7 @@ export default function ChatPage() {
             <span>RAG Call Intelligence AI Chatbot</span>
           </h1>
           <p className="text-slate-300 mt-1 text-xs sm:text-sm max-w-2xl">
-            Query stored customer calls, transcripts, sentiment trends, and policy compliance using BAAI/bge-small-en-v1.5 embeddings & LLMs.
+            Query stored customer calls, transcripts, sentiment trends, and policy compliance using TF-IDF vector search & LLMs.
           </p>
         </div>
       </div>
@@ -79,7 +79,7 @@ export default function ChatPage() {
             <button
               key={idx}
               onClick={() => handleSend(p)}
-              className="p-3.5 rounded-2xl bg-white border border-slate-200/80 text-slate-700 hover:border-sky-500 hover:text-sky-700 hover:shadow-md transition-all text-xs font-bold text-left flex items-start space-x-2 group"
+              className="p-3.5 rounded-2xl bg-white border border-slate-200/80 text-slate-700 hover:border-sky-500 hover:text-sky-700 hover:shadow-md transition-all text-xs font-bold text-left flex items-start space-x-2 group cursor-pointer"
             >
               <ChevronRight className="w-4 h-4 text-sky-500 group-hover:translate-x-1 transition-transform flex-shrink-0 mt-0.5" />
               <span>{p}</span>
@@ -157,7 +157,7 @@ export default function ChatPage() {
           <button
             onClick={() => handleSend()}
             disabled={loading || !inputQuery.trim()}
-            className="px-6 py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow-lg hover:shadow-xl disabled:opacity-50 transition-all flex items-center space-x-2"
+            className="px-6 py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow-lg hover:shadow-xl disabled:opacity-50 transition-all flex items-center space-x-2 cursor-pointer"
           >
             <Send className="w-4 h-4" />
             <span className="hidden sm:inline">Ask CallLens AI</span>

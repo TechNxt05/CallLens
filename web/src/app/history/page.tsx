@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { fetchCustomerHistory, EvaluationReport } from "@/lib/api";
-import { Search, History, User, Calendar, Phone, Award, FileText, CheckCircle2, ChevronRight } from "lucide-react";
+import { Search, History, ShieldCheck, Award } from "lucide-react";
 
 export default function HistoryPage() {
   const [searchFilter, setSearchFilter] = useState("");
@@ -12,9 +12,10 @@ export default function HistoryPage() {
 
   const loadData = async (query?: string) => {
     setLoading(true);
-    const data = await fetchCustomerHistory(query);
+    const data = await fetchCustomerHistory(undefined, query);
     setEvaluations(data);
     if (data.length > 0) setSelectedCall(data[0]);
+    else setSelectedCall(null);
     setLoading(false);
   };
 
@@ -33,6 +34,13 @@ export default function HistoryPage() {
 
   const uniqueCustomers = new Set(evaluations.map((c) => c.customer_id)).size;
 
+  const getJudgeTag = (ev: EvaluationReport) => {
+    const mode = ev.judge_agreement?.eval_mode;
+    if (mode === "triple_judge") return "Triple Judge Consensus";
+    if (mode === "dual_judge") return "Dual Judge (Groq + Gemini)";
+    return "Single Judge (Groq)";
+  };
+
   return (
     <div className="space-y-8">
       {/* Header Banner */}
@@ -43,7 +51,7 @@ export default function HistoryPage() {
             <span>Customer Call History Inspector</span>
           </h1>
           <p className="text-slate-300 mt-2 text-sm sm:text-base max-w-3xl">
-            Search customer interaction records, track customer satisfaction trajectories over time, and inspect complete call transcripts.
+            Search customer interaction records with fuzzy query matching. Filter by customer names, status tags ("Partially Resolved"), judge modes ("Dual Judge"), or score thresholds ("above 80%").
           </p>
         </div>
 
@@ -54,13 +62,13 @@ export default function HistoryPage() {
               type="text"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Search by Customer ID, Phone Number, Name, or Order ID..."
+              placeholder="Search e.g. Customer A, Dual Judge, Partially Resolved, above 80%..."
               className="w-full pl-12 pr-4 py-3 rounded-2xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 placeholder-slate-400"
             />
           </div>
           <button
             type="submit"
-            className="px-6 py-3 rounded-2xl bg-sky-600 hover:bg-sky-500 font-extrabold text-sm shadow-lg transition-all"
+            className="px-6 py-3 rounded-2xl bg-sky-600 hover:bg-sky-500 font-extrabold text-sm shadow-lg transition-all cursor-pointer"
           >
             Search Call Logs
           </button>
@@ -88,7 +96,7 @@ export default function HistoryPage() {
         <div className="text-center py-16 text-slate-500 font-semibold">Loading call history database...</div>
       ) : evaluations.length === 0 ? (
         <div className="text-center py-16 bg-white rounded-3xl border border-slate-200 text-slate-500 font-medium">
-          No customer call records match your search criteria.
+          No customer call records match your search criteria. Try searching for "Customer A", "Dual Judge", "Partially Resolved", or "above 50%".
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -99,11 +107,12 @@ export default function HistoryPage() {
             <div className="space-y-3 max-h-[650px] overflow-y-auto pr-1">
               {evaluations.map((ev) => {
                 const isSelected = selectedCall?.conversation_id === ev.conversation_id;
+                const judgeTag = getJudgeTag(ev);
                 return (
                   <div
                     key={ev.conversation_id}
                     onClick={() => setSelectedCall(ev)}
-                    className={`p-4 rounded-2xl cursor-pointer transition-all border ${
+                    className={`p-4 rounded-2xl cursor-pointer transition-all border space-y-2 ${
                       isSelected
                         ? "bg-sky-50 border-sky-300 ring-2 ring-sky-500/20 shadow-md"
                         : "bg-slate-50/60 border-slate-200/80 hover:bg-slate-100/80"
@@ -118,9 +127,19 @@ export default function HistoryPage() {
                       </span>
                     </div>
 
-                    <div className="text-xs text-slate-600 space-y-1 mt-2">
+                    <div className="text-xs text-slate-600 space-y-1">
                       <div>👤 <strong>{ev.customer_name || "Valued Customer"}</strong> ({ev.customer_id})</div>
                       <div>👨‍💼 Agent: <strong>{ev.agent_name || "Agent"}</strong></div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
+                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-sky-100 text-sky-800">
+                        {ev.resolution_status}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500 flex items-center space-x-1">
+                        <Award className="w-3 h-3 text-indigo-500" />
+                        <span>{judgeTag}</span>
+                      </span>
                     </div>
                   </div>
                 );
@@ -140,10 +159,13 @@ export default function HistoryPage() {
                     </p>
                   </div>
                   <div className="flex items-center space-x-3">
-                    <span className="px-4 py-2 rounded-xl bg-slate-100 font-extrabold text-xs text-sky-700 border border-slate-200">
+                    <span className="px-3.5 py-1.5 rounded-xl bg-indigo-50 font-extrabold text-xs text-indigo-700 border border-indigo-200">
+                      {getJudgeTag(selectedCall)}
+                    </span>
+                    <span className="px-3.5 py-1.5 rounded-xl bg-slate-100 font-extrabold text-xs text-sky-700 border border-slate-200">
                       {selectedCall.resolution_status}
                     </span>
-                    <span className="px-4 py-2 rounded-xl bg-emerald-600 font-extrabold text-xs text-white">
+                    <span className="px-3.5 py-1.5 rounded-xl bg-emerald-600 font-extrabold text-xs text-white">
                       Score: {selectedCall.overall_score} / 100
                     </span>
                   </div>

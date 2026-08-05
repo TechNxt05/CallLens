@@ -20,7 +20,6 @@ def align_stt_and_diarization(stt_data: Dict[str, Any], diarization_segments: Li
     """
     whisper_segments = stt_data.get("segments", [])
     if not diarization_segments:
-        # Fallback if no diarization segments: create single SPEAKER_00
         return [{
             "speaker_id": "SPEAKER_00",
             "start": seg["start"],
@@ -35,7 +34,6 @@ def align_stt_and_diarization(stt_data: Dict[str, Any], diarization_segments: Li
         seg_end = seg["end"]
         seg_text = seg["text"]
 
-        # Find diarization segment with maximum overlap
         best_speaker = "SPEAKER_00"
         max_overlap = -1.0
 
@@ -58,7 +56,6 @@ def align_stt_and_diarization(stt_data: Dict[str, Any], diarization_segments: Li
             "text": seg_text
         })
 
-    # Group contiguous turns from the same speaker
     grouped_turns = []
     current_turn = None
 
@@ -90,7 +87,7 @@ def assign_roles(grouped_turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     Determine agent vs customer role for each speaker_id using greeting phrase heuristics.
     """
-    speaker_scores = {} # speaker_id -> agent_likelihood_score
+    speaker_scores = {}
 
     for turn in grouped_turns:
         spk = turn["speaker_id"]
@@ -98,17 +95,14 @@ def assign_roles(grouped_turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if spk not in speaker_scores:
             speaker_scores[spk] = 0
 
-        # Check greeting keywords
         for pat in GREETING_PATTERNS:
             if re.search(pat, text_lower):
                 speaker_scores[spk] += 10
                 break
 
-        # Additional agent indicators
         if "is there anything else" in text_lower or "have a great day" in text_lower:
             speaker_scores[spk] += 5
 
-    # Identify agent speaker (highest score or first speaker)
     agent_speaker = None
     max_score = 0
     for spk, score in speaker_scores.items():
@@ -117,14 +111,13 @@ def assign_roles(grouped_turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             agent_speaker = spk
 
     if not agent_speaker and grouped_turns:
-        # Default first speaker to agent
         agent_speaker = grouped_turns[0]["speaker_id"]
 
     role_tagged_turns = []
     for idx, turn in enumerate(grouped_turns):
         role = "agent" if turn["speaker_id"] == agent_speaker else "customer"
         role_tagged_turns.append({
-            "turn_index": idx,
+            "turn_index": idx + 1,
             "speaker_id": turn["speaker_id"],
             "role": role,
             "text": turn["text"].strip(),
@@ -137,6 +130,7 @@ def assign_roles(grouped_turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def parse_text_transcript(transcript_text: str) -> List[Dict[str, Any]]:
     """
     Parse raw transcript text (with 'Agent:', 'Customer:', 'Speaker 1:', etc. or plain lines).
+    1-indexed turn numbers (Turn #1, Turn #2, Turn #3...)
     """
     lines = [line.strip() for line in transcript_text.strip().split("\n") if line.strip()]
     raw_turns = []
@@ -145,7 +139,6 @@ def parse_text_transcript(transcript_text: str) -> List[Dict[str, Any]]:
     current_text_parts = []
 
     for line in lines:
-        # Check explicit prefixes like Agent:, Customer:, Rep:, User:, Speaker 1:
         match_role = re.match(r"^(Agent|Customer|Rep|Representative|User|Client|Speaker\s*\d+|SPEAKER_\d+):\s*(.*)$", line, re.IGNORECASE)
         if match_role:
             label = match_role.group(1).lower()
@@ -176,7 +169,6 @@ def parse_text_transcript(transcript_text: str) -> List[Dict[str, Any]]:
             if current_role:
                 current_text_parts.append(line)
             else:
-                # If no prefix found on first line, assume line-by-line alternating starting with agent greeting heuristic
                 current_text_parts.append(line)
 
     if current_role and current_text_parts:
@@ -187,10 +179,8 @@ def parse_text_transcript(transcript_text: str) -> List[Dict[str, Any]]:
         })
 
     if not raw_turns and lines:
-        # Fallback if no prefixes matched: split line-by-line alternating
         grouped = []
         for idx, line in enumerate(lines):
-            # Check greeting on line 0
             speaker_id = f"SPEAKER_0{idx % 2}"
             grouped.append({
                 "speaker_id": speaker_id,
@@ -199,6 +189,6 @@ def parse_text_transcript(transcript_text: str) -> List[Dict[str, Any]]:
         raw_turns = assign_roles(grouped)
     else:
         for idx, turn in enumerate(raw_turns):
-            turn["turn_index"] = idx
+            turn["turn_index"] = idx + 1
 
     return raw_turns

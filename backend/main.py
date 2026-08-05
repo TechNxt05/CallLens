@@ -353,8 +353,8 @@ async def benchmark_stt_models(
         shutil.rmtree(temp_dir, ignore_errors=True)
 
 @app.get("/history")
-def get_evaluation_history(limit: int = 50, customer_id: Optional[str] = None):
-    return get_evaluations(limit=limit, customer_id=customer_id)
+def get_evaluation_history(limit: int = 50, customer_id: Optional[str] = None, search: Optional[str] = None):
+    return get_evaluations(limit=limit, customer_id=customer_id, search=search)
 
 @app.get("/evaluations/{conversation_id}")
 def get_single_evaluation(conversation_id: str):

@@ -2,6 +2,7 @@ import sqlite3
 import json
 import os
 import logging
+import re
 from typing import List, Optional, Dict, Any
 from .pipeline.rubric import RubricConfig, DEFAULT_RUBRIC
 
@@ -32,13 +33,11 @@ def get_mongo_db():
 def init_db():
     mongo_db = get_mongo_db()
     if mongo_db is not None:
-        # Seed default rubric if empty
         if mongo_db.rubrics.count_documents({}) == 0:
             r_dict = DEFAULT_RUBRIC.model_dump() if hasattr(DEFAULT_RUBRIC, "model_dump") else DEFAULT_RUBRIC.dict()
             mongo_db.rubrics.replace_one({"rubric_id": r_dict["rubric_id"]}, r_dict, upsert=True)
         return
 
-    # SQLite Fallback Initialization
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
@@ -115,7 +114,6 @@ def save_evaluation(report_dict: Dict[str, Any], transcript: Optional[List[Dict[
         mongo_db.evaluations.replace_one({"conversation_id": doc["conversation_id"]}, doc, upsert=True)
         return
 
-    # SQLite Fallback
     init_db()
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
@@ -173,30 +171,78 @@ def _parse_eval_row(r: sqlite3.Row) -> Dict[str, Any]:
     item["judge_agreement"] = json.loads(item["judge_agreement_json"]) if item.get("judge_agreement_json") else {}
     return item
 
-def get_evaluations(limit: int = 50, customer_id: Optional[str] = None) -> List[Dict[str, Any]]:
+def get_evaluations(
+    limit: int = 50,
+    customer_id: Optional[str] = None,
+    search: Optional[str] = None
+) -> List[Dict[str, Any]]:
     mongo_db = get_mongo_db()
+    raw_results = []
     if mongo_db is not None:
         query = {}
         if customer_id:
             query = {"$or": [{"customer_id": customer_id}, {"customer_phone": customer_id}]}
-        docs = list(mongo_db.evaluations.find(query, {"_id": 0}).limit(limit))
-        return docs
-
-    # SQLite Fallback
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    
-    if customer_id:
-        cursor.execute("SELECT * FROM evaluations WHERE customer_id = ? OR customer_phone = ? ORDER BY created_at DESC LIMIT ?", (customer_id, customer_id, limit))
+        raw_results = list(mongo_db.evaluations.find(query, {"_id": 0}).limit(100))
     else:
-        cursor.execute("SELECT * FROM evaluations ORDER BY created_at DESC LIMIT ?", (limit,))
-    
-    rows = cursor.fetchall()
-    results = [_parse_eval_row(r) for r in rows]
-    conn.close()
-    return results
+        init_db()
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        if customer_id:
+            cursor.execute("SELECT * FROM evaluations WHERE customer_id = ? OR customer_phone = ? ORDER BY created_at DESC LIMIT 100", (customer_id, customer_id))
+        else:
+            cursor.execute("SELECT * FROM evaluations ORDER BY created_at DESC LIMIT 100")
+        rows = cursor.fetchall()
+        raw_results = [_parse_eval_row(r) for r in rows]
+        conn.close()
+
+    if not search or not search.strip():
+        return raw_results[:limit]
+
+    # Advanced Fuzzy Matcher for Search query (typos, tags, status, scores)
+    q = search.strip().lower()
+    filtered = []
+
+    # Check for score threshold queries like "above 80", "above 80%", "80+", ">80", "above 50"
+    score_above_match = re.search(r"(?:above|>|\>=)?\s*(\d{2})%?\+?", q)
+    min_score_filter = None
+    if "above" in q or ">" in q or "+" in q:
+        if score_above_match:
+            min_score_filter = int(score_above_match.group(1))
+
+    for item in raw_results:
+        c_name = str(item.get("customer_name", "")).lower()
+        c_id = str(item.get("customer_id", "")).lower()
+        conv_id = str(item.get("conversation_id", "")).lower()
+        status = str(item.get("resolution_status", "")).lower()
+        score = item.get("overall_score", 0)
+        eval_mode = str(item.get("judge_agreement", {}).get("eval_mode", "")).lower()
+
+        # Score filter check
+        if min_score_filter is not None and score < min_score_filter:
+            continue
+
+        # Tag & substring matches
+        is_match = (
+            q in c_name or
+            q in c_id or
+            q in conv_id or
+            q in status or
+            q in eval_mode or
+            ("dual" in q and "dual_judge" in eval_mode) or
+            ("triple" in q and "triple_judge" in eval_mode) or
+            ("single" in q and "single" in eval_mode) or
+            ("partially" in q and "partially" in status) or
+            ("fully" in q and "fully" in status) or
+            ("unresolved" in q and "unresolved" in status) or
+            # Handle minor typos like "Custmer A" vs "Customer A"
+            any(w in c_name for w in q.split() if len(w) > 2)
+        )
+
+        if is_match:
+            filtered.append(item)
+
+    return filtered[:limit]
 
 def get_evaluation_by_id(conversation_id: str) -> Optional[Dict[str, Any]]:
     mongo_db = get_mongo_db()

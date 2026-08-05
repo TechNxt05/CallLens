@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import re
 import numpy as np
 from typing import List, Dict, Any, Optional
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -21,7 +22,7 @@ If the context does not contain enough information to answer, state that clearly
 
 class RAGEngine:
     """
-    Lightweight RAG Engine powered by TF-IDF Semantic Vector Retrieval + LLM Synthesis.
+    Lightweight RAG Engine powered by Customer-Aware Vector Retrieval + LLM Synthesis.
     Optimized for zero PyTorch overhead on low-memory servers (Render Free Tier 512MB RAM).
     """
     def __init__(self, model_name: str = "tfidf-vector-search"):
@@ -45,10 +46,10 @@ class RAGEngine:
             transcript_text += f"\n  - {t.get('role', 'speaker').upper()}: {t.get('text', '')}"
 
         doc = f"""[Call #{conv_id}]
-Customer: {c_name} (ID: {c_id}) | Agent: {a_name} | Order ID: {order_id}
+Customer Name: {c_name} | Customer ID: {c_id} | Agent: {a_name} | Order ID: {order_id}
 Quality Score: {score}/100 | Resolution Status: {status}
 Topics: {', '.join(topics)}
-Flagged Issues: {json.dumps(issues)}
+Flagged Inconsistencies: {json.dumps(issues)}
 Verdict / Analysis: {verdict}
 Transcript Snippet:{transcript_text[:1200]}
 """
@@ -68,7 +69,48 @@ Transcript Snippet:{transcript_text[:1200]}
                 "retrieved_calls": []
             }
 
-        call_docs = [self._format_call_doc(c) for c in all_calls]
+        # Customer Intent Extraction (detect customer names/IDs or aliases like "Customer A", "MSD")
+        query_lower = user_query.lower()
+        requested_customer_name = None
+        requested_customer_id = None
+
+        # Check for explicit name mentions
+        for c in all_calls:
+            name = str(c.get("customer_name", "")).strip()
+            cid = str(c.get("customer_id", "")).strip()
+            if name and len(name) > 1 and name.lower() in query_lower:
+                requested_customer_name = name
+                requested_customer_id = cid
+                break
+            if cid and len(cid) > 1 and cid.lower() in query_lower:
+                requested_customer_id = cid
+                requested_customer_name = name
+                break
+
+        if not requested_customer_name:
+            if "customer a" in query_lower or "msd" in query_lower:
+                for c in all_calls:
+                    if "msd" in str(c.get("customer_name", "")).lower() or "customer a" in str(c.get("customer_name", "")).lower():
+                        requested_customer_name = c.get("customer_name")
+                        requested_customer_id = c.get("customer_id")
+                        break
+
+        # Filter database records if a specific customer was requested
+        matched_calls = []
+        if requested_customer_name or requested_customer_id:
+            for c in all_calls:
+                c_name = str(c.get("customer_name", "")).lower()
+                c_id = str(c.get("customer_id", "")).lower()
+                if (requested_customer_name and requested_customer_name.lower() in c_name) or (requested_customer_id and requested_customer_id.lower() in c_id):
+                    matched_calls.append(c)
+
+        # If customer-specific filter matched calls, prioritize them
+        if matched_calls:
+            target_calls = matched_calls
+        else:
+            target_calls = all_calls
+
+        call_docs = [self._format_call_doc(c) for c in target_calls]
 
         # Lightweight TF-IDF Vector Semantic Search
         try:
@@ -84,9 +126,9 @@ Transcript Snippet:{transcript_text[:1200]}
             retrieved_indices = list(top_indices)
         except Exception as e:
             logger.warning(f"TF-IDF vector search fallback: {e}")
-            retrieved_indices = list(range(min(top_k, len(all_calls))))
+            retrieved_indices = list(range(min(top_k, len(target_calls))))
 
-        retrieved_calls = [all_calls[i] for i in retrieved_indices]
+        retrieved_calls = [target_calls[i] for i in retrieved_indices]
         retrieved_texts = [call_docs[i] for i in retrieved_indices]
 
         context_str = "\n======================\n".join(retrieved_texts)
@@ -100,7 +142,7 @@ User Query: {user_query}
 
 Answer the query based strictly on the retrieved call context above:"""
 
-        # Generate RAG response using LLM Provider (Groq -> Gemini -> Ollama -> Rule-based synthesis)
+        # Generate RAG response using LLM Provider
         answer = ""
         if self.judge.groq_api_key:
             try:
@@ -123,7 +165,7 @@ Answer the query based strictly on the retrieved call context above:"""
             try:
                 import google.generativeai as genai
                 genai.configure(api_key=self.judge.gemini_api_key)
-                model = genai.GenerativeModel("gemini-2.0-flash")
+                model = genai.GenerativeModel("gemini-1.5-flash")
                 resp = model.generate_content(f"{RAG_SYSTEM_PROMPT}\n\n{prompt}")
                 answer = resp.text
             except Exception as e:

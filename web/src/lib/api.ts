@@ -78,11 +78,13 @@ export async function queryRAG(query: string, topK: number = 4): Promise<RAGResp
   return res.json();
 }
 
-export async function fetchCustomerHistory(customerId?: string): Promise<EvaluationReport[]> {
-  const url = customerId 
-    ? `${API_BASE_URL}/history?customer_id=${encodeURIComponent(customerId)}`
-    : `${API_BASE_URL}/history`;
-  const res = await fetch(url);
+export async function fetchCustomerHistory(customerId?: string, search?: string): Promise<EvaluationReport[]> {
+  const params = new URLSearchParams();
+  if (customerId) params.append("customer_id", customerId);
+  if (search) params.append("search", search);
+
+  const queryString = params.toString() ? `?${params.toString()}` : "";
+  const res = await fetch(`${API_BASE_URL}/history${queryString}`);
   if (!res.ok) return [];
   return res.json();
 }

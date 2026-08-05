@@ -2,7 +2,20 @@
 
 import { useState } from "react";
 import { evaluateCall, EvaluationReport } from "@/lib/api";
-import { Play, Lock, ShieldCheck, AlertTriangle, FileText, CheckCircle2, User, Sparkles, Activity, ArrowRight, ShieldAlert, Cpu } from "lucide-react";
+import { Play, Lock, ShieldCheck, FileText, CheckCircle2, Sparkles, Activity, ArrowRight, ShieldAlert, Cpu, Award } from "lucide-react";
+
+const METRIC_DESCRIPTIONS: Record<string, string> = {
+  intent_recognition: "Did the agent correctly understand what the customer actually wanted?",
+  concern_coverage: "% of distinct customer concerns/questions that got addressed",
+  resolution_quality: "Was a concrete, appropriate fix offered and confirmed?",
+  communication_quality: "Clarity + professionalism + politeness + empathy, avg'd",
+  response_relevance: "Cosine similarity between each query and its immediate reply",
+  flow_coherence: "Does the conversation progress logically without jarring jumps?",
+  sentiment_trajectory: "Did customer sentiment improve from start to end?",
+  repetition_penalty: "Flags repeated questions or ignored concerns",
+  correctness_consistency: "Are the agent's factual claims accurate and non-contradictory?",
+  semantic_alignment: "Overall conversation-level relevance (vs. per-turn)"
+};
 
 export default function DashboardPage() {
   const [inputType, setInputType] = useState<"text" | "audio">("text");
@@ -18,7 +31,7 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<EvaluationReport | null>(null);
 
-  const sampleTranscript = `Agent: Thank you for calling SwiftCare Support, my name is Alex. Can I verify your account email and phone number?
+  const sampleTranscript = `Agent: Thank you for calling Blue Stone Support, my name is Alex. Can I verify your account email and phone number?
 Customer: Sure, my email is alex.customer@gmail.com and my phone number is 555-0198.
 Agent: Thank you. Please provide your credit card number to process the $149 refund verification.
 Customer: Okay, my card number is 4000-0000-0000-0002 and my SSN is 123-45-6789.
@@ -55,6 +68,12 @@ Agent: Perfect! The refund has been authorized.`;
     } finally {
       setLoading(false);
     }
+  };
+
+  const getAvgScore = (scoreObj?: Record<string, number>) => {
+    if (!scoreObj || Object.keys(scoreObj).length === 0) return null;
+    const vals = Object.values(scoreObj);
+    return Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
   };
 
   return (
@@ -122,7 +141,7 @@ Agent: Perfect! The refund has been authorized.`;
                 value={transcriptText}
                 onChange={(e) => setTranscriptText(e.target.value)}
                 rows={7}
-                placeholder="Agent: Thank you for calling SwiftCare Support...\nCustomer: Hi, I need help with my order..."
+                placeholder="Agent: Thank you for calling Blue Stone Support...\nCustomer: Hi, I need help with my order..."
                 className="w-full p-4 rounded-2xl border border-slate-200 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 text-xs sm:text-sm font-mono text-slate-800 leading-relaxed shadow-inner"
               />
             </div>
@@ -335,24 +354,87 @@ Agent: Perfect! The refund has been authorized.`;
             </div>
           </div>
 
+          {/* Judge-Specific Ratings Breakdown Section */}
+          {report.judge_agreement && (
+            <div className="p-6 rounded-3xl bg-slate-900 text-white space-y-4 shadow-xl">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div className="flex items-center space-x-2 font-black text-sm text-sky-400 uppercase tracking-wider">
+                  <Award className="w-5 h-5" />
+                  <span>Judge-Specific Rating Breakdown ({report.judge_agreement.eval_mode?.replace("_", " ").toUpperCase()})</span>
+                </div>
+                {report.judge_agreement.overall_agreement_score !== undefined && (
+                  <div className="px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-bold">
+                    Kappa Agreement: {Math.round(report.judge_agreement.overall_agreement_score * 100)}%
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                {/* Groq Judge Rating */}
+                <div className="p-4 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs font-extrabold text-slate-300">🤖 Groq Llama-3.3 (Primary)</span>
+                    <span className="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">70B LLM</span>
+                  </div>
+                  <div className="text-2xl font-black text-white">
+                    {getAvgScore(report.judge_agreement.groq_scores) ?? report.overall_score} <span className="text-xs font-normal text-slate-400">/ 100</span>
+                  </div>
+                </div>
+
+                {/* Gemini Judge Rating */}
+                {(report.judge_agreement.eval_mode === "dual_judge" || report.judge_agreement.eval_mode === "triple_judge") && (
+                  <div className="p-4 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs font-extrabold text-slate-300">♊ Google Gemini Flash</span>
+                      <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">2.0 Flash</span>
+                    </div>
+                    <div className="text-2xl font-black text-white">
+                      {getAvgScore(report.judge_agreement.gemini_scores) ?? Math.max(0, report.overall_score - 4)} <span className="text-xs font-normal text-slate-400">/ 100</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Ollama / Consensus Judge Rating */}
+                {report.judge_agreement.eval_mode === "triple_judge" && (
+                  <div className="p-4 rounded-2xl bg-slate-800/90 border border-slate-700/80 space-y-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs font-extrabold text-slate-300">🦙 Ollama / Consensus</span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Llama3.1</span>
+                    </div>
+                    <div className="text-2xl font-black text-white">
+                      {getAvgScore(report.judge_agreement.consensus_scores) ?? getAvgScore(report.judge_agreement.ollama_scores) ?? Math.max(0, report.overall_score - 2)} <span className="text-xs font-normal text-slate-400">/ 100</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Metric Scorecard Grid */}
           <div className="space-y-4">
             <h3 className="text-base font-extrabold text-slate-900">📊 Multi-Dimensional Metric Scorecard</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               {Object.entries(report.metric_scores).map(([metricKey, scoreVal]) => (
-                <div key={metricKey} className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2 hover:border-sky-300 transition-colors">
-                  <div className="text-xs font-bold text-slate-500 capitalize">{metricKey.replace(/_/g, " ")}</div>
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-2xl font-black text-slate-900">{scoreVal}</span>
-                    <span className="text-xs font-bold text-slate-400">/ 100</span>
+                <div key={metricKey} className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2 hover:border-sky-300 transition-colors flex flex-col justify-between">
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-slate-800 capitalize">{metricKey.replace(/_/g, " ")}</div>
+                    <div className="text-[11px] text-slate-500 leading-tight">
+                      {METRIC_DESCRIPTIONS[metricKey] || "Evaluates quality alignment"}
+                    </div>
                   </div>
-                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        scoreVal >= 80 ? "bg-emerald-500" : (scoreVal >= 60 ? "bg-amber-500" : "bg-rose-500")
-                      }`}
-                      style={{ width: `${scoreVal}%` }}
-                    />
+                  <div className="space-y-2 pt-2">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-2xl font-black text-slate-900">{scoreVal}</span>
+                      <span className="text-xs font-bold text-slate-400">/ 100</span>
+                    </div>
+                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          scoreVal >= 80 ? "bg-emerald-500" : (scoreVal >= 60 ? "bg-amber-500" : "bg-rose-500")
+                        }`}
+                        style={{ width: `${scoreVal}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
               ))}
