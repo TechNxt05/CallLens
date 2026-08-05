@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { saveRubric, RubricConfig } from "@/lib/api";
-import { Sliders, Save, CheckCircle2, AlertCircle } from "lucide-react";
+import { saveRubric, RubricConfig } from "../../lib/api";
+import { Sliders, Save, CheckCircle2, AlertCircle, PlusCircle } from "lucide-react";
 
 export default function RubricsPage() {
   const [rubricName, setRubricName] = useState("Security & Sales Focused Rubric");
@@ -73,107 +73,145 @@ export default function RubricsPage() {
   };
 
   return (
-    <div className="space-y-8 max-w-4xl mx-auto">
-      <div className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-xl">
-        <h1 className="text-3xl font-extrabold tracking-tight flex items-center space-x-3">
+    <div className="space-y-8 max-w-5xl mx-auto">
+      {/* Header Banner */}
+      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 space-y-4">
+        <h1 className="text-3xl font-black tracking-tight flex items-center space-x-3">
           <Sliders className="w-8 h-8 text-sky-400" />
           <span>Custom QA Rubric Builder</span>
         </h1>
-        <p className="text-slate-300 mt-2 text-sm">
-          Customize metric scoring weights and define domain-specific custom evaluation metrics for sales, healthcare, or security calls.
+        <p className="text-slate-300 text-sm max-w-2xl">
+          Customize metric weights and create domain-specific prompts tailored for sales, identity verification, or compliance evaluation.
         </p>
+
+        {/* Live Weight Allocation Gauge */}
+        <div className="pt-2">
+          <div className="flex justify-between items-center text-xs font-bold mb-1.5">
+            <span className="text-slate-300">Total Scorecard Allocation Weight</span>
+            <span className={totalWeight === 100 ? "text-emerald-400" : "text-rose-400 font-extrabold"}>
+              {totalWeight}% / 100%
+            </span>
+          </div>
+          <div className="w-full bg-slate-800 h-3 rounded-full overflow-hidden p-0.5 border border-slate-700">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                totalWeight === 100 ? "bg-emerald-500" : (totalWeight < 100 ? "bg-amber-500" : "bg-rose-500")
+              }`}
+              style={{ width: `${Math.min(totalWeight, 100)}%` }}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200 space-y-6">
+      <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80 space-y-8">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Rubric Name</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Rubric Name</label>
             <input
               type="text"
               value={rubricName}
               onChange={(e) => setRubricName(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm font-extrabold focus:ring-2 focus:ring-sky-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Description</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Description</label>
             <input
               type="text"
               value={rubricDesc}
               onChange={(e) => setRubricDesc(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm"
+              className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm focus:ring-2 focus:ring-sky-500"
             />
           </div>
         </div>
 
-        {/* Total Weight Status Bar */}
-        <div className={`p-4 rounded-xl flex items-center justify-between font-bold text-sm ${
-          totalWeight === 100 ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-rose-50 text-rose-800 border border-rose-200"
-        }`}>
-          <div className="flex items-center space-x-2">
-            {totalWeight === 100 ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
-            <span>Total Metric Weight Sum: {totalWeight}%</span>
+        {/* Metric Sliders Grid */}
+        <div className="space-y-6">
+          <h2 className="text-base font-extrabold text-slate-900 border-b border-slate-100 pb-3">Standard Evaluation Metrics</h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div className="flex justify-between items-center text-xs font-extrabold text-slate-800">
+                <span>Intent Recognition</span>
+                <span className="px-2 py-0.5 bg-sky-100 text-sky-800 rounded-md">{wIntent}%</span>
+              </div>
+              <input type="range" min="0" max="40" value={wIntent} onChange={(e) => setWIntent(Number(e.target.value))} className="w-full accent-sky-600 cursor-pointer" />
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div className="flex justify-between items-center text-xs font-extrabold text-slate-800">
+                <span>Concern Coverage</span>
+                <span className="px-2 py-0.5 bg-sky-100 text-sky-800 rounded-md">{wCoverage}%</span>
+              </div>
+              <input type="range" min="0" max="40" value={wCoverage} onChange={(e) => setWCoverage(Number(e.target.value))} className="w-full accent-sky-600 cursor-pointer" />
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div className="flex justify-between items-center text-xs font-extrabold text-slate-800">
+                <span>Resolution Quality</span>
+                <span className="px-2 py-0.5 bg-sky-100 text-sky-800 rounded-md">{wResolution}%</span>
+              </div>
+              <input type="range" min="0" max="40" value={wResolution} onChange={(e) => setWResolution(Number(e.target.value))} className="w-full accent-sky-600 cursor-pointer" />
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div className="flex justify-between items-center text-xs font-extrabold text-slate-800">
+                <span>Communication Quality</span>
+                <span className="px-2 py-0.5 bg-sky-100 text-sky-800 rounded-md">{wCommunication}%</span>
+              </div>
+              <input type="range" min="0" max="40" value={wCommunication} onChange={(e) => setWCommunication(Number(e.target.value))} className="w-full accent-sky-600 cursor-pointer" />
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div className="flex justify-between items-center text-xs font-extrabold text-slate-800">
+                <span>Response Relevance</span>
+                <span className="px-2 py-0.5 bg-sky-100 text-sky-800 rounded-md">{wRelevance}%</span>
+              </div>
+              <input type="range" min="0" max="40" value={wRelevance} onChange={(e) => setWRelevance(Number(e.target.value))} className="w-full accent-sky-600 cursor-pointer" />
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div className="flex justify-between items-center text-xs font-extrabold text-slate-800">
+                <span>Flow & Coherence</span>
+                <span className="px-2 py-0.5 bg-sky-100 text-sky-800 rounded-md">{wFlow}%</span>
+              </div>
+              <input type="range" min="0" max="40" value={wFlow} onChange={(e) => setWFlow(Number(e.target.value))} className="w-full accent-sky-600 cursor-pointer" />
+            </div>
           </div>
-          <span>{totalWeight === 100 ? "✓ Ready to Save" : "Must equal exactly 100%"}</span>
         </div>
 
-        {/* Sliders Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
-          <div>
-            <label className="text-xs font-bold text-slate-700">Intent Recognition ({wIntent}%)</label>
-            <input type="range" min="0" max="40" value={wIntent} onChange={(e) => setWIntent(Number(e.target.value))} className="w-full accent-sky-600" />
+        {/* Custom Domain Metric Card */}
+        <div className="p-6 bg-slate-50 rounded-3xl border border-slate-200 space-y-4">
+          <div className="flex items-center space-x-2 text-slate-900 font-extrabold text-sm">
+            <PlusCircle className="w-5 h-5 text-sky-600" />
+            <span>Add Domain-Specific Custom Metric</span>
           </div>
-          <div>
-            <label className="text-xs font-bold text-slate-700">Concern Coverage ({wCoverage}%)</label>
-            <input type="range" min="0" max="40" value={wCoverage} onChange={(e) => setWCoverage(Number(e.target.value))} className="w-full accent-sky-600" />
-          </div>
-          <div>
-            <label className="text-xs font-bold text-slate-700">Resolution Quality ({wResolution}%)</label>
-            <input type="range" min="0" max="40" value={wResolution} onChange={(e) => setWResolution(Number(e.target.value))} className="w-full accent-sky-600" />
-          </div>
-          <div>
-            <label className="text-xs font-bold text-slate-700">Communication Quality ({wCommunication}%)</label>
-            <input type="range" min="0" max="40" value={wCommunication} onChange={(e) => setWCommunication(Number(e.target.value))} className="w-full accent-sky-600" />
-          </div>
-          <div>
-            <label className="text-xs font-bold text-slate-700">Response Relevance ({wRelevance}%)</label>
-            <input type="range" min="0" max="40" value={wRelevance} onChange={(e) => setWRelevance(Number(e.target.value))} className="w-full accent-sky-600" />
-          </div>
-          <div>
-            <label className="text-xs font-bold text-slate-700">Flow & Coherence ({wFlow}%)</label>
-            <input type="range" min="0" max="40" value={wFlow} onChange={(e) => setWFlow(Number(e.target.value))} className="w-full accent-sky-600" />
-          </div>
-        </div>
-
-        {/* Custom Domain Metric */}
-        <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 space-y-4">
-          <h3 className="text-sm font-bold text-slate-800">Add Domain-Specific Custom Metric</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-slate-600 mb-1">Custom Metric Name</label>
-              <input type="text" value={customName} onChange={(e) => setCustomName(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+              <input type="text" value={customName} onChange={(e) => setCustomName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Weight (%)</label>
-              <input type="number" min="0" max="40" value={customWeight} onChange={(e) => setCustomWeight(Number(e.target.value))} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+              <input type="number" min="0" max="40" value={customWeight} onChange={(e) => setCustomWeight(Number(e.target.value))} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold" />
             </div>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Natural Language Scoring Prompt</label>
-            <textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} rows={2} className="w-full p-3 rounded-lg border border-slate-200 text-xs" />
+            <textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} rows={2} className="w-full p-3.5 rounded-xl border border-slate-200 text-xs text-slate-800 font-medium" />
           </div>
         </div>
 
         <button
           onClick={handleSave}
-          className="w-full py-3.5 px-6 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center space-x-2"
+          className="w-full py-4 px-6 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow-xl transition-all flex items-center justify-center space-x-2 cursor-pointer"
         >
-          <Save className="w-4 h-4" />
-          <span>Save Rubric to Database</span>
+          <Save className="w-5 h-5" />
+          <span>Save Rubric Configuration to Database</span>
         </button>
 
         {msg && (
-          <div className={`p-4 rounded-xl text-sm font-semibold border ${
+          <div className={`p-4 rounded-2xl text-xs font-bold border ${
             msg.type === "success" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-800 border-rose-200"
           }`}>
             {msg.text}

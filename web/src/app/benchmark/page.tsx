@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { API_BASE_URL } from "@/lib/api";
-import { Activity, Zap, Play, FileText } from "lucide-react";
+import { API_BASE_URL } from "../../lib/api";
+import { Activity, Zap, Play, FileText, CheckCircle2, Award } from "lucide-react";
 
 export default function BenchmarkPage() {
   const [audioFile, setAudioFile] = useState<File | null>(null);
@@ -47,33 +47,34 @@ export default function BenchmarkPage() {
   };
 
   return (
-    <div className="space-y-8 max-w-4xl mx-auto">
-      <div className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-xl">
-        <h1 className="text-3xl font-extrabold tracking-tight flex items-center space-x-3">
+    <div className="space-y-8 max-w-5xl mx-auto">
+      {/* Header Banner */}
+      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 space-y-3">
+        <h1 className="text-3xl font-black tracking-tight flex items-center space-x-3">
           <Activity className="w-8 h-8 text-sky-400" />
           <span>Multi-Engine STT Benchmarking</span>
         </h1>
-        <p className="text-slate-300 mt-2 text-sm">
-          Compare Word Error Rate (WER), Character Error Rate (CER), Real-Time Factor (RTF), Semantic Similarity, and NER-F1 across <code className="text-sky-300">faster-whisper</code> and <code className="text-sky-300">whisper.cpp</code> engines.
+        <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
+          Benchmark Word Error Rate (WER), Character Error Rate (CER), Real-Time Factor (RTF), Semantic Similarity, and NER-F1 across <code className="text-sky-300 font-mono">faster-whisper</code> and <code className="text-sky-300 font-mono">whisper.cpp</code>.
         </p>
       </div>
 
-      <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200 space-y-6">
+      <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80 space-y-6">
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">1. Benchmark Audio File (.wav, .mp3)</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">1. Benchmark Audio File (.wav, .mp3)</label>
             <input
               type="file"
               accept="audio/*"
               onChange={(e) => setAudioFile(e.target.files?.[0] || null)}
-              className="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100"
+              className="w-full text-xs text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100"
             />
           </div>
 
           <div>
-            <div className="flex justify-between items-center mb-1">
-              <label className="block text-xs font-semibold text-slate-600">2. Ground-Truth Reference Transcript</label>
-              <button onClick={() => setReferenceText(sampleRef)} className="text-xs text-sky-600 hover:underline font-medium">
+            <div className="flex justify-between items-center mb-1.5">
+              <label className="block text-xs font-bold text-slate-700">2. Ground-Truth Reference Transcript</label>
+              <button onClick={() => setReferenceText(sampleRef)} className="text-xs font-bold text-sky-600 hover:underline">
                 Load Sample Reference
               </button>
             </div>
@@ -81,37 +82,59 @@ export default function BenchmarkPage() {
               value={referenceText}
               onChange={(e) => setReferenceText(e.target.value)}
               rows={4}
-              placeholder="Enter exact ground-truth transcript text here to evaluate STT candidates against..."
-              className="w-full p-4 rounded-xl border border-slate-200 text-sm font-mono"
+              placeholder="Enter exact ground-truth transcript text here..."
+              className="w-full p-4 rounded-2xl border border-slate-200 text-xs sm:text-sm font-mono text-slate-800 focus:ring-2 focus:ring-sky-500"
             />
           </div>
 
           <button
             onClick={handleBenchmark}
             disabled={loading}
-            className="w-full py-3.5 px-6 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
+            className="w-full py-4 px-6 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow-xl hover:shadow-2xl transition-all flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer"
           >
-            <Zap className="w-4 h-4 fill-current" />
-            <span>{loading ? "Running Multi-Engine Comparison..." : "Run Multi-Engine STT Benchmark"}</span>
+            <Zap className="w-5 h-5 fill-current" />
+            <span>{loading ? "Running Multi-Engine Comparison Pass..." : "Run Multi-Engine STT Benchmark"}</span>
           </button>
-          {error && <div className="p-4 rounded-xl bg-rose-50 text-rose-700 text-sm font-semibold border border-rose-200">{error}</div>}
+          {error && <div className="p-4 rounded-2xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-200">{error}</div>}
         </div>
 
         {results && (
           <div className="pt-6 border-t border-slate-100 space-y-6">
-            <h2 className="text-lg font-bold text-slate-900">Benchmark Metric Results (Audio Duration: {results.audio_duration_sec}s)</h2>
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-black text-slate-900">Benchmark Metric Results</h2>
+              <span className="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-xs font-bold">
+                Audio Duration: {results.audio_duration_sec}s
+              </span>
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {results.results?.map((res: any, idx: number) => (
-                <div key={idx} className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                  <div className="font-extrabold text-sky-700 text-base">{res.model_name}</div>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div>WER (Lower better): <strong className="text-slate-900">{res.wer}</strong></div>
-                    <div>CER: <strong className="text-slate-900">{res.cer}</strong></div>
-                    <div>RTF (Lower faster): <strong className="text-slate-900">{res.rtf}</strong></div>
-                    <div>NER F1 Score: <strong className="text-slate-900">{res.ner_f1}</strong></div>
+                <div key={idx} className="p-6 rounded-3xl bg-slate-50 border border-slate-200/80 space-y-4 shadow-sm hover:border-sky-300 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <span className="font-black text-sky-700 text-lg">{res.model_name}</span>
+                    <span className="p-2 rounded-xl bg-sky-100 text-sky-700"><Award className="w-4 h-4" /></span>
                   </div>
-                  <div className="pt-2 text-xs italic text-slate-500 border-t border-slate-200">
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 bg-white rounded-xl border border-slate-200/60">
+                      <div className="text-[10px] text-slate-400 font-bold uppercase">WER (Lower better)</div>
+                      <div className="text-base font-black text-slate-900 mt-0.5">{res.wer}</div>
+                    </div>
+                    <div className="p-3 bg-white rounded-xl border border-slate-200/60">
+                      <div className="text-[10px] text-slate-400 font-bold uppercase">CER</div>
+                      <div className="text-base font-black text-slate-900 mt-0.5">{res.cer}</div>
+                    </div>
+                    <div className="p-3 bg-white rounded-xl border border-slate-200/60">
+                      <div className="text-[10px] text-slate-400 font-bold uppercase">RTF Speed</div>
+                      <div className="text-base font-black text-slate-900 mt-0.5">{res.rtf}</div>
+                    </div>
+                    <div className="p-3 bg-white rounded-xl border border-slate-200/60">
+                      <div className="text-[10px] text-slate-400 font-bold uppercase">NER F1 Score</div>
+                      <div className="text-base font-black text-slate-900 mt-0.5">{res.ner_f1}</div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 text-xs italic text-slate-600 bg-white p-3 rounded-xl border border-slate-200/60 font-mono">
                     "{res.transcription_text}"
                   </div>
                 </div>

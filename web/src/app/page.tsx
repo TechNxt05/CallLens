@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { evaluateCall, EvaluationReport } from "@/lib/api";
-import { Play, Lock, ShieldCheck, AlertTriangle, FileText, CheckCircle2, User, UserCheck } from "lucide-react";
+import { evaluateCall, EvaluationReport } from "../lib/api";
+import { Play, Lock, ShieldCheck, AlertTriangle, FileText, CheckCircle2, User, Sparkles, Activity, ArrowRight, ShieldAlert, Cpu } from "lucide-react";
 
 export default function DashboardPage() {
   const [inputType, setInputType] = useState<"text" | "audio">("text");
@@ -59,23 +59,36 @@ Agent: Perfect! The refund has been authorized.`;
 
   return (
     <div className="space-y-8">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-6 sm:p-8 shadow-xl">
-        <h1 className="text-3xl font-extrabold tracking-tight">Conversation Evaluation & Analytics</h1>
-        <p className="text-slate-300 mt-2 max-w-3xl text-sm sm:text-base">
-          Evaluate customer service interactions with Automated Quality Scoring, PII & Compliance Redaction, Parallel NLP Analytics, and Multi-Provider LLM Judges.
-        </p>
+      {/* Hero Header Section */}
+      <div className="relative overflow-hidden bg-slate-900 rounded-3xl p-6 sm:p-10 text-white shadow-2xl border border-slate-800">
+        <div className="absolute top-0 right-0 -mt-12 -mr-12 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative z-10 max-w-3xl space-y-3">
+          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-300 text-xs font-extrabold uppercase tracking-widest">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI Automated Quality Scoring Suite</span>
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+            Call Conversation Evaluation Dashboard
+          </h1>
+          <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+            Ingest customer service calls, run automated PII redaction, calculate multi-dimensional weighted quality scores, and inspect agent compliance using Groq & Gemini LLM judges.
+          </p>
+        </div>
       </div>
 
-      {/* Input Section */}
+      {/* Input & Settings 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-5">
+        {/* Left Column: Call Ingestion & Metadata */}
+        <div className="lg:col-span-2 bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80 space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <h2 className="text-lg font-bold text-slate-800">1. Conversation Ingestion</h2>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">1. Conversation Ingestion</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Select transcript text or upload raw audio file</p>
+            </div>
             <div className="flex bg-slate-100 p-1 rounded-xl">
               <button
                 onClick={() => setInputType("text")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   inputType === "text" ? "bg-white text-sky-700 shadow-sm" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -83,38 +96,38 @@ Agent: Perfect! The refund has been authorized.`;
               </button>
               <button
                 onClick={() => setInputType("audio")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   inputType === "audio" ? "bg-white text-sky-700 shadow-sm" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Audio Upload (.wav / .mp3)
+                Audio File (.wav / .mp3)
               </button>
             </div>
           </div>
 
           {inputType === "text" ? (
-            <div>
-              <div className="flex justify-between items-center mb-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Call Transcript Text
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Call Transcript Content
                 </label>
                 <button
                   onClick={() => setTranscriptText(sampleTranscript)}
-                  className="text-xs font-semibold text-sky-600 hover:text-sky-700 underline"
+                  className="text-xs font-bold text-sky-600 hover:text-sky-700 underline flex items-center space-x-1"
                 >
-                  Load PII Sample Call
+                  <span>Load PII Sample Call</span>
                 </button>
               </div>
               <textarea
                 value={transcriptText}
                 onChange={(e) => setTranscriptText(e.target.value)}
-                rows={6}
-                placeholder="Agent: Thank you for calling...\nCustomer: Hi, I need help with my order..."
-                className="w-full p-4 rounded-xl border border-slate-200 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 text-sm font-mono"
+                rows={7}
+                placeholder="Agent: Thank you for calling SwiftCare Support...\nCustomer: Hi, I need help with my order..."
+                className="w-full p-4 rounded-2xl border border-slate-200 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 text-xs sm:text-sm font-mono text-slate-800 leading-relaxed shadow-inner"
               />
             </div>
           ) : (
-            <div className="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center bg-slate-50 hover:bg-slate-100 transition-colors">
+            <div className="border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center bg-slate-50 hover:bg-slate-100/80 transition-colors">
               <input
                 type="file"
                 accept="audio/*"
@@ -122,94 +135,112 @@ Agent: Perfect! The refund has been authorized.`;
                 className="hidden"
                 id="audio-upload"
               />
-              <label htmlFor="audio-upload" className="cursor-pointer block space-y-2">
-                <div className="mx-auto w-12 h-12 rounded-full bg-sky-100 flex items-center justify-center text-sky-600">
-                  <FileText className="w-6 h-6" />
+              <label htmlFor="audio-upload" className="cursor-pointer block space-y-3">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-sky-100 flex items-center justify-center text-sky-600 shadow-sm">
+                  <FileText className="w-7 h-7" />
                 </div>
-                <div className="text-sm font-bold text-slate-700">
-                  {audioFile ? audioFile.name : "Click to browse audio file (.wav, .mp3)"}
+                <div>
+                  <div className="text-sm font-extrabold text-slate-800">
+                    {audioFile ? audioFile.name : "Click to select audio file (.wav, .mp3)"}
+                  </div>
+                  <div className="text-xs text-slate-400 mt-1">Word-level Whisper transcription & Pyannote speaker diarization</div>
                 </div>
-                <div className="text-xs text-slate-400">Supports word-level Whisper transcription & Pyannote diarization</div>
               </label>
             </div>
           )}
 
-          {/* Metadata Inputs */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Customer ID / Phone</label>
-              <input
-                type="text"
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                placeholder="CUST-10492 or 555-0198"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Customer Name</label>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="John Doe"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Agent Name</label>
-              <input
-                type="text"
-                value={agentName}
-                onChange={(e) => setAgentName(e.target.value)}
-                placeholder="Alex (Agent)"
-                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
-              />
+          {/* Metadata Grid */}
+          <div className="pt-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+              Optional Customer Metadata
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Customer ID / Phone</label>
+                <input
+                  type="text"
+                  value={customerId}
+                  onChange={(e) => setCustomerId(e.target.value)}
+                  placeholder="CUST-10492 or 555-0198"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-sky-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Customer Name</label>
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="John Doe"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-sky-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Agent Name</label>
+                <input
+                  type="text"
+                  value={agentName}
+                  onChange={(e) => setAgentName(e.target.value)}
+                  placeholder="Alex (Agent)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-sky-500"
+                />
+              </div>
             </div>
           </div>
 
           <button
             onClick={handleEvaluate}
             disabled={loading}
-            className="w-full py-3.5 px-6 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-lg hover:shadow-xl transition-all disabled:opacity-50 flex items-center justify-center space-x-2"
+            className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-extrabold text-sm shadow-xl hover:shadow-2xl hover:translate-y-[-1px] transition-all disabled:opacity-50 flex items-center justify-center space-x-2 cursor-pointer"
           >
             {loading ? (
-              <span>Running Analytics Pipeline...</span>
+              <span className="flex items-center space-x-2">
+                <Activity className="w-5 h-5 animate-spin" />
+                <span>Running Multi-Stage Quality Pipeline...</span>
+              </span>
             ) : (
               <>
                 <Play className="w-5 h-5 fill-current" />
-                <span>Evaluate Conversation Now</span>
+                <span>Execute Call Quality Evaluation</span>
               </>
             )}
           </button>
-          {error && <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm font-semibold border border-red-200">{error}</div>}
+          {error && <div className="p-4 rounded-2xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-200">{error}</div>}
         </div>
 
-        {/* Execution Settings Card */}
-        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-6">
-          <h2 className="text-lg font-bold text-slate-800 border-b border-slate-100 pb-3">2. Pipeline Settings</h2>
+        {/* Right Column: Execution Controls */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80 space-y-6 flex flex-col justify-between">
+          <div className="space-y-6">
+            <h2 className="text-lg font-bold text-slate-900 border-b border-slate-100 pb-3">2. Execution Settings</h2>
 
-          <div className="space-y-4">
-            <div className="flex items-center justify-between p-3.5 bg-slate-50 rounded-xl border border-slate-200">
-              <div className="flex items-center space-x-3">
-                <Lock className="w-5 h-5 text-indigo-600" />
-                <div>
-                  <div className="text-sm font-bold text-slate-800">PII Compliance Redaction</div>
-                  <div className="text-xs text-slate-500">Mask Cards, OTPs, Phone, Email & SSN</div>
+            {/* PII Redaction Toggle */}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <div className="w-9 h-9 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-600">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-extrabold text-slate-800">PII Redaction Filter</div>
+                    <div className="text-[11px] text-slate-500">Luhn Card, OTP, SSN, Phone, Email</div>
+                  </div>
                 </div>
+                <input
+                  type="checkbox"
+                  checked={redactPii}
+                  onChange={(e) => setRedactPii(e.target.checked)}
+                  className="w-5 h-5 text-sky-600 rounded-md focus:ring-sky-500 cursor-pointer"
+                />
               </div>
-              <input
-                type="checkbox"
-                checked={redactPii}
-                onChange={(e) => setRedactPii(e.target.checked)}
-                className="w-5 h-5 text-sky-600 rounded focus:ring-sky-500 cursor-pointer"
-              />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-2">LLM Judge Evaluation Mode</label>
+            {/* LLM Judge Mode */}
+            <div className="space-y-3">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">LLM Judge Architecture</label>
               <div className="space-y-2">
-                <label className="flex items-center space-x-3 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                <label className={`flex items-center space-x-3 p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                  evalMode === "single" ? "bg-sky-50/80 border-sky-300 ring-2 ring-sky-500/20" : "border-slate-200 hover:bg-slate-50"
+                }`}>
                   <input
                     type="radio"
                     name="evalMode"
@@ -219,11 +250,14 @@ Agent: Perfect! The refund has been authorized.`;
                     className="text-sky-600"
                   />
                   <div>
-                    <div className="text-sm font-bold text-slate-800">Single Judge (Groq Llama-3.3)</div>
-                    <div className="text-xs text-slate-500">Fast 70B parameter evaluation pass</div>
+                    <div className="text-xs font-bold text-slate-900">Single Judge (Groq Llama-3.3)</div>
+                    <div className="text-[11px] text-slate-500">Fast 70B parameter evaluation pass</div>
                   </div>
                 </label>
-                <label className="flex items-center space-x-3 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+
+                <label className={`flex items-center space-x-3 p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                  evalMode === "dual_judge" ? "bg-sky-50/80 border-sky-300 ring-2 ring-sky-500/20" : "border-slate-200 hover:bg-slate-50"
+                }`}>
                   <input
                     type="radio"
                     name="evalMode"
@@ -233,55 +267,73 @@ Agent: Perfect! The refund has been authorized.`;
                     className="text-sky-600"
                   />
                   <div>
-                    <div className="text-sm font-bold text-slate-800">Dual Judge Agreement (Groq + Gemini)</div>
-                    <div className="text-xs text-slate-500">Computes Cohen's kappa agreement & score diffs</div>
+                    <div className="text-xs font-bold text-slate-900">Dual Judge Agreement (Groq + Gemini)</div>
+                    <div className="text-[11px] text-slate-500">Computes Cohen's kappa & disagreement alerts</div>
                   </div>
                 </label>
               </div>
             </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-sky-50/50 border border-sky-100 text-xs text-slate-600 space-y-1">
+            <div className="font-bold text-sky-900 flex items-center space-x-1.5">
+              <Cpu className="w-4 h-4" />
+              <span>Multi-Provider Resilience</span>
+            </div>
+            <div>Groq ➔ Gemini ➔ Ollama local fallback pipeline guarantees execution reliability.</div>
           </div>
         </div>
       </div>
 
       {/* Report Section */}
       {report && (
-        <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200 space-y-8">
-          {/* Top Metric Overview */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-6 gap-4">
+        <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-lg border border-slate-200/80 space-y-8 animate-fadeIn">
+          {/* Executive Overview Banner */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-slate-100 pb-6 gap-6">
             <div>
-              <div className="text-xs font-bold text-sky-600 uppercase tracking-widest">Call Evaluation Report</div>
-              <h2 className="text-2xl font-extrabold text-slate-900 mt-1">Call #{report.conversation_id}</h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Customer: <strong>{report.customer_name}</strong> ({report.customer_id}) | Agent: <strong>{report.agent_name}</strong> | Order ID: <strong>{report.order_id || "N/A"}</strong>
+              <div className="inline-flex items-center space-x-2 text-xs font-extrabold text-sky-600 uppercase tracking-widest bg-sky-50 px-3 py-1 rounded-full border border-sky-100 mb-2">
+                <span>Evaluation Report Generated</span>
+              </div>
+              <h2 className="text-3xl font-black text-slate-900 tracking-tight">Call #{report.conversation_id}</h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Customer: <strong className="text-slate-800">{report.customer_name}</strong> ({report.customer_id}) | Agent: <strong className="text-slate-800">{report.agent_name}</strong> | Order ID: <strong className="text-slate-800">{report.order_id || "N/A"}</strong>
               </p>
             </div>
 
-            <div className="flex items-center space-x-4">
-              <div className={`px-6 py-4 rounded-2xl text-center shadow-md ${
-                report.overall_score >= 80 ? "bg-emerald-600 text-white" : (report.overall_score >= 60 ? "bg-amber-500 text-white" : "bg-rose-600 text-white")
+            <div className="flex flex-wrap items-center gap-4">
+              {/* Score Badge */}
+              <div className={`px-7 py-4 rounded-2xl text-center shadow-lg transition-transform hover:scale-105 ${
+                report.overall_score >= 80 ? "bg-gradient-to-tr from-emerald-600 to-teal-500 text-white" : (report.overall_score >= 60 ? "bg-gradient-to-tr from-amber-600 to-yellow-500 text-white" : "bg-gradient-to-tr from-rose-600 to-red-500 text-white")
               }`}>
-                <div className="text-xs uppercase font-bold tracking-wider opacity-80">Overall Score</div>
-                <div className="text-3xl font-extrabold">{report.overall_score} / 100</div>
+                <div className="text-[10px] uppercase font-black tracking-widest opacity-80">Overall Score</div>
+                <div className="text-3xl font-black">{report.overall_score} <span className="text-sm font-normal opacity-80">/ 100</span></div>
               </div>
 
-              <div className="px-5 py-4 rounded-2xl bg-slate-100 text-slate-800 text-center border border-slate-200">
-                <div className="text-xs uppercase font-bold text-slate-500 tracking-wider">Status</div>
-                <div className="text-base font-bold mt-1 text-sky-700">{report.resolution_status}</div>
+              {/* Status Badge */}
+              <div className="px-6 py-4 rounded-2xl bg-slate-50 text-slate-900 border border-slate-200/80 text-center">
+                <div className="text-[10px] uppercase font-black text-slate-400 tracking-widest">Resolution Status</div>
+                <div className="text-base font-extrabold mt-0.5 text-sky-600">{report.resolution_status}</div>
+                <div className="text-[10px] text-slate-400 font-semibold">Confidence: {int(report.resolution_confidence * 100)}%</div>
               </div>
             </div>
           </div>
 
           {/* Metric Scorecard Grid */}
-          <div>
-            <h3 className="text-base font-bold text-slate-800 mb-4">📊 Weighted Metric Scorecard</h3>
+          <div className="space-y-4">
+            <h3 className="text-base font-extrabold text-slate-900">📊 Multi-Dimensional Metric Scorecard</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               {Object.entries(report.metric_scores).map(([metricKey, scoreVal]) => (
-                <div key={metricKey} className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="text-xs font-semibold text-slate-500 capitalize">{metricKey.replace(/_/g, " ")}</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">{scoreVal} <span className="text-xs font-normal text-slate-400">/ 100</span></div>
-                  <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+                <div key={metricKey} className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2 hover:border-sky-300 transition-colors">
+                  <div className="text-xs font-bold text-slate-500 capitalize">{metricKey.replace(/_/g, " ")}</div>
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-2xl font-black text-slate-900">{scoreVal}</span>
+                    <span className="text-xs font-bold text-slate-400">/ 100</span>
+                  </div>
+                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${scoreVal >= 80 ? "bg-emerald-500" : (scoreVal >= 60 ? "bg-amber-500" : "bg-rose-500")}`}
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        scoreVal >= 80 ? "bg-emerald-500" : (scoreVal >= 60 ? "bg-amber-500" : "bg-rose-500")
+                      }`}
                       style={{ width: `${scoreVal}%` }}
                     />
                   </div>
@@ -292,19 +344,24 @@ Agent: Perfect! The refund has been authorized.`;
 
           {/* Flagged Issues & PII Redaction Audit Log */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="p-5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-3">
-              <div className="flex items-center space-x-2 text-amber-800 font-bold">
-                <AlertTriangle className="w-5 h-5" />
-                <span>Flagged Issues ({report.flagged_issues.length})</span>
+            {/* Flagged Issues */}
+            <div className="p-6 rounded-3xl bg-amber-50/60 border border-amber-200/80 space-y-4">
+              <div className="flex items-center justify-between text-amber-900">
+                <div className="flex items-center space-x-2 font-black text-sm">
+                  <ShieldAlert className="w-5 h-5 text-amber-600" />
+                  <span>Flagged Inconsistencies ({report.flagged_issues.length})</span>
+                </div>
               </div>
               {report.flagged_issues.length === 0 ? (
-                <p className="text-xs text-amber-700">No critical repetitions or contradictions detected.</p>
+                <div className="p-4 rounded-2xl bg-white/80 border border-amber-200/60 text-xs font-medium text-amber-800">
+                  ✓ No critical claim contradictions or unaddressed customer repetitions detected.
+                </div>
               ) : (
-                <div className="space-y-2 max-h-48 overflow-y-auto">
+                <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
                   {report.flagged_issues.map((iss, idx) => (
-                    <div key={idx} className="p-3 bg-white rounded-xl border border-amber-200 text-xs space-y-1">
-                      <div className="font-bold text-amber-900 uppercase">Turn #{iss.turn} — {iss.type}</div>
-                      <div className="text-slate-600 italic">"{iss.text}"</div>
+                    <div key={idx} className="p-3.5 bg-white rounded-2xl border border-amber-200/80 text-xs space-y-1 shadow-sm">
+                      <div className="font-extrabold text-amber-900 uppercase tracking-wide">Turn #{iss.turn} — {iss.type}</div>
+                      <div className="text-slate-700 italic">"{iss.text}"</div>
                       {iss.description && <div className="text-slate-500">{iss.description}</div>}
                     </div>
                   ))}
@@ -312,19 +369,24 @@ Agent: Perfect! The refund has been authorized.`;
               )}
             </div>
 
-            <div className="p-5 rounded-2xl bg-indigo-50/50 border border-indigo-200 space-y-3">
-              <div className="flex items-center space-x-2 text-indigo-900 font-bold">
-                <ShieldCheck className="w-5 h-5" />
-                <span>PII Compliance Audit Log ({report.redaction_log.length})</span>
+            {/* PII Compliance Redaction Audit Log */}
+            <div className="p-6 rounded-3xl bg-indigo-50/60 border border-indigo-200/80 space-y-4">
+              <div className="flex items-center justify-between text-indigo-950">
+                <div className="flex items-center space-x-2 font-black text-sm">
+                  <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                  <span>PII Compliance Audit Log ({report.redaction_log.length})</span>
+                </div>
               </div>
               {report.redaction_log.length === 0 ? (
-                <p className="text-xs text-indigo-700">No sensitive PII entities masked in this call.</p>
+                <div className="p-4 rounded-2xl bg-white/80 border border-indigo-200/60 text-xs font-medium text-indigo-800">
+                  No sensitive PII entities (Cards, OTPs, SSN) detected in this transcript.
+                </div>
               ) : (
-                <div className="space-y-2 max-h-48 overflow-y-auto">
+                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
                   {report.redaction_log.map((red, idx) => (
-                    <div key={idx} className="p-2.5 bg-white rounded-xl border border-indigo-200 text-xs flex justify-between items-center">
-                      <span className="font-bold text-indigo-700">{red.entity_type}</span>
-                      <span className="font-mono text-slate-500">{red.masked_pattern}</span>
+                    <div key={idx} className="p-3 bg-white rounded-2xl border border-indigo-200/80 text-xs flex justify-between items-center shadow-sm">
+                      <span className="font-extrabold text-indigo-700">{red.entity_type}</span>
+                      <span className="font-mono text-slate-600 bg-slate-100 px-2 py-1 rounded-md">{red.masked_pattern}</span>
                     </div>
                   ))}
                 </div>
@@ -332,45 +394,61 @@ Agent: Perfect! The refund has been authorized.`;
             </div>
           </div>
 
-          {/* Verdict & Strengths */}
-          <div className="p-6 bg-slate-900 text-white rounded-2xl space-y-4">
-            <h3 className="text-lg font-bold text-sky-400">💡 LLM Judge Verdict</h3>
-            <p className="text-sm text-slate-200 leading-relaxed">{report.final_verdict}</p>
+          {/* LLM Judge Verdict & Strengths */}
+          <div className="p-8 bg-slate-900 text-white rounded-3xl shadow-xl space-y-6">
+            <div className="flex items-center space-x-2 text-sky-400 font-extrabold text-sm uppercase tracking-wider">
+              <Sparkles className="w-5 h-5" />
+              <span>LLM Judge Summary & Recommendations</span>
+            </div>
+            <p className="text-sm text-slate-200 leading-relaxed bg-slate-800/60 p-5 rounded-2xl border border-slate-700/60">
+              {report.final_verdict}
+            </p>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 text-xs">
-              <div>
-                <div className="font-bold text-emerald-400 uppercase tracking-wider mb-2">Strengths</div>
-                <ul className="space-y-1 text-slate-300">
-                  {report.strengths.map((s, i) => <li key={i}>✓ {s}</li>)}
-                </ul>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 text-xs">
+              <div className="space-y-2">
+                <div className="font-extrabold text-emerald-400 uppercase tracking-widest">Key Strengths</div>
+                <div className="space-y-1.5">
+                  {report.strengths.map((s, i) => (
+                    <div key={i} className="flex items-start space-x-2 text-slate-300">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+                      <span>{s}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div>
-                <div className="font-bold text-amber-400 uppercase tracking-wider mb-2">Recommended Improvements</div>
-                <ul className="space-y-1 text-slate-300">
-                  {report.recommended_improvements.map((imp, i) => <li key={i}>🎯 {imp}</li>)}
-                </ul>
+              <div className="space-y-2">
+                <div className="font-extrabold text-amber-400 uppercase tracking-widest">Recommended Improvements</div>
+                <div className="space-y-1.5">
+                  {report.recommended_improvements.map((imp, i) => (
+                    <div key={i} className="flex items-start space-x-2 text-slate-300">
+                      <ArrowRight className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                      <span>{imp}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Role Tagged Transcript */}
+          {/* Role-Tagged Transcript Viewer */}
           {report.transcript && (
             <div className="space-y-4">
-              <h3 className="text-base font-bold text-slate-800">💬 Role-Tagged Conversation Transcript</h3>
-              <div className="space-y-3 max-h-96 overflow-y-auto p-4 bg-slate-50 rounded-2xl border border-slate-200">
+              <h3 className="text-base font-extrabold text-slate-900">💬 Role-Tagged Conversation Transcript</h3>
+              <div className="space-y-3 max-h-[500px] overflow-y-auto p-6 bg-slate-50/80 rounded-3xl border border-slate-200/80">
                 {report.transcript.map((t, idx) => (
                   <div
                     key={idx}
-                    className={`p-4 rounded-xl text-sm border ${
+                    className={`p-4 rounded-2xl text-sm border shadow-sm ${
                       t.role === "agent"
-                        ? "bg-sky-50 border-sky-200 text-sky-950 ml-4"
-                        : "bg-white border-slate-200 text-slate-800 mr-4"
+                        ? "bg-sky-50/90 border-sky-200 text-sky-950 ml-6 sm:ml-12"
+                        : "bg-white border-slate-200 text-slate-800 mr-6 sm:mr-12"
                     }`}
                   >
-                    <div className="font-bold text-xs uppercase mb-1 opacity-75">
-                      {t.role === "agent" ? "👨‍💼 Agent" : "👤 Customer"} [Turn #{t.turn_index}]
+                    <div className="font-extrabold text-xs uppercase mb-1 opacity-75 flex items-center space-x-1">
+                      <span>{t.role === "agent" ? "👨‍💼 Agent" : "👤 Customer"}</span>
+                      <span>[Turn #{t.turn_index}]</span>
                     </div>
-                    <div>{t.text}</div>
+                    <div className="leading-relaxed">{t.text}</div>
                   </div>
                 ))}
               </div>
@@ -380,4 +458,8 @@ Agent: Perfect! The refund has been authorized.`;
       )}
     </div>
   );
+}
+
+function int(val: number) {
+  return Math.round(val);
 }
