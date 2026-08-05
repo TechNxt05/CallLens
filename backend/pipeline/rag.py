@@ -11,24 +11,83 @@ from .llm_judge import LLMJudge
 
 logger = logging.getLogger(__name__)
 
-RAG_SYSTEM_PROMPT = """You are CallLens AI, an expert Customer Service QA & Call Intelligence Assistant.
-You have access to retrieved customer service call evaluations and transcripts.
+RAG_SYSTEM_PROMPT = """You are CallLens AI, an Executive Customer Service QA & Call Intelligence Strategic Analyst.
+You have access to retrieved customer service call evaluations, transcripts, agent performance metrics, and pre-computed executive intelligence digests.
 
-Answer the user's query thoroughly using ONLY the provided retrieved call context.
-Always cite specific call IDs using the format [Call #conversation_id] when referencing facts, sentiment, issues, or agent performance.
-When asked about Agent Performance or Agent Quality Scores, clearly state the Agent's Average Quality Score, Total Calls Handled, and Resolution Rate across retrieved calls.
-
-If the context does not contain enough information to answer, state that clearly while summarizing what relevant call data was found.
+When answering user queries:
+1. Provide deep, structured executive insights with clear markdown sections (e.g. 📊 Root Cause Analysis, 🏆 Agent Efficiency & Performance Breakdown, 🌐 Website & Self-Service Recommendations, 🗣️ Customer Support Talking Style & Protocol Upgrades).
+2. For agent queries ("why is an agent efficient/poor", "who is the best agent"), analyze metric score breakdowns, communication clarity, policy adherence, and resolution rates.
+3. For website/product queries ("what should we improve on our website"), recommend specific self-service UI features (e.g. real-time tracking bar, automated refund status tracker, transparent policy FAQs) to eliminate customer friction at the source.
+4. For talking style/scripting queries ("what should we improve in support pattern"), provide concrete phrasing guidelines (e.g. empathetic initial greeting, explicit verification protocol, avoiding contradictory timelines).
+5. Always cite specific call IDs using the format [Call #conversation_id] when referencing specific evidence or customer interactions.
 """
 
 class RAGEngine:
     """
-    Lightweight RAG Engine powered by Customer & Agent Intent Vector Retrieval + LLM Synthesis.
+    Lightweight RAG Engine powered by Executive Intelligence Vector Search + Multi-LLM Synthesis.
     Optimized for zero PyTorch overhead on low-memory servers (Render Free Tier 512MB RAM).
     """
     def __init__(self, model_name: str = "tfidf-vector-search"):
         self.model_name = model_name
         self.judge = LLMJudge()
+
+    def _build_executive_intelligence_digest(self, calls: List[Dict[str, Any]]) -> str:
+        if not calls:
+            return ""
+
+        total_calls = len(calls)
+        avg_score = round(sum(c.get("overall_score", 0) for c in calls) / total_calls, 1)
+
+        # Agent breakdown
+        agents = list(set([c.get("agent_name", "Agent") for c in calls]))
+        agent_digests = []
+
+        for a in agents:
+            a_calls = [c for c in calls if c.get("agent_name") == a]
+            a_avg = round(sum(c.get("overall_score", 0) for c in a_calls) / len(a_calls), 1)
+            a_res = sum(1 for c in a_calls if "fully" in str(c.get("resolution_status", "")).lower())
+            a_strengths = []
+            a_weaknesses = []
+            for c in a_calls:
+                a_strengths.extend(c.get("strengths", []))
+                a_weaknesses.extend(c.get("weaknesses", []))
+            
+            # Deduplicate top strengths & weaknesses
+            top_str = list(dict.fromkeys(a_strengths))[:3]
+            top_weak = list(dict.fromkeys(a_weaknesses))[:3]
+
+            agent_digests.append(
+                f"- Agent '{a}': {len(a_calls)} calls | Avg Score: {a_avg}/100 | Fully Resolved: {a_res}/{len(a_calls)}\n"
+                f"  * Strengths: {'; '.join(top_str) if top_str else 'Professional tone'}\n"
+                f"  * Weaknesses: {'; '.join(top_weak) if top_weak else 'None flagged'}"
+            )
+
+        # Common Customer Pain Points & Recommended Improvements
+        all_topics = []
+        all_improvements = []
+        all_flagged = []
+
+        for c in calls:
+            all_topics.extend(c.get("top_topics_tfidf", []))
+            all_improvements.extend(c.get("recommended_improvements", []))
+            for f in c.get("flagged_issues", []):
+                all_flagged.append(f"{f.get('type')}: {f.get('text')}")
+
+        top_topics = list(dict.fromkeys(all_topics))[:6]
+        top_improvements = list(dict.fromkeys(all_improvements))[:5]
+        top_flagged = list(dict.fromkeys(all_flagged))[:4]
+
+        digest = f"""Executive Call Intelligence Database Digest ({total_calls} Total Calls Evaluated | Database Avg Score: {avg_score}/100):
+======================================================
+1. Agent Performance Leaderboard:
+{chr(10).join(agent_digests)}
+
+2. Top Customer Discussion Topics: {', '.join(top_topics) if top_topics else 'Refunds, Verification, Support'}
+3. Common Flagged Inconsistencies: {'; '.join(top_flagged) if top_flagged else 'None'}
+4. System-Wide Recommended Improvements: {'; '.join(top_improvements) if top_improvements else 'Enhance identity verification protocols'}
+======================================================
+"""
+        return digest
 
     def _format_call_doc(self, call: Dict[str, Any]) -> str:
         conv_id = call.get("conversation_id", "Unknown")
@@ -41,6 +100,9 @@ class RAGEngine:
         verdict = call.get("final_verdict", "")
         topics = call.get("top_topics_tfidf", [])
         issues = call.get("flagged_issues", [])
+        strengths = call.get("strengths", [])
+        weaknesses = call.get("weaknesses", [])
+        improvements = call.get("recommended_improvements", [])
 
         transcript_text = ""
         for t in call.get("transcript", []):
@@ -50,6 +112,9 @@ class RAGEngine:
 Customer Name: {c_name} | Customer ID: {c_id} | Agent Name: {a_name} | Order ID: {order_id}
 Quality Score: {score}/100 | Resolution Status: {status}
 Topics: {', '.join(topics)}
+Strengths: {'; '.join(strengths)}
+Weaknesses: {'; '.join(weaknesses)}
+Recommended Improvements: {'; '.join(improvements)}
 Flagged Inconsistencies: {json.dumps(issues)}
 Verdict / Analysis: {verdict}
 Transcript Snippet:{transcript_text[:1200]}
@@ -72,21 +137,18 @@ Transcript Snippet:{transcript_text[:1200]}
 
         query_lower = user_query.lower()
 
-        # 1. Customer & Agent Intent Extraction
+        # Customer & Agent Intent Extraction
         requested_customer_name = None
         requested_customer_id = None
         requested_agent_name = None
 
-        # Check for agent mentions like "Alex", "Agent Alex", "quality score of Alex"
         for c in all_calls:
             aname = str(c.get("agent_name", "")).strip()
-            # Extract first name e.g. "Alex" from "Alex (Agent)"
             first_name = aname.split()[0].lower() if aname else ""
             if (aname and aname.lower() in query_lower) or (first_name and len(first_name) > 2 and first_name in query_lower):
                 requested_agent_name = aname
                 break
 
-        # Check for customer mentions
         for c in all_calls:
             name = str(c.get("customer_name", "")).strip()
             cid = str(c.get("customer_id", "")).strip()
@@ -107,7 +169,6 @@ Transcript Snippet:{transcript_text[:1200]}
                         requested_customer_id = c.get("customer_id")
                         break
 
-        # Filter database records based on intent
         matched_calls = []
         if requested_customer_name or requested_customer_id:
             for c in all_calls:
@@ -123,19 +184,8 @@ Transcript Snippet:{transcript_text[:1200]}
 
         target_calls = matched_calls if matched_calls else all_calls
 
-        # Pre-compute Agent Aggregate Stats if query asks about agent performance or scores
-        agent_stats_summary = ""
-        if requested_agent_name or "score" in query_lower or "performance" in query_lower or "agent" in query_lower:
-            agent_names = list(set([c.get("agent_name", "Agent") for c in target_calls]))
-            stat_lines = []
-            for a in agent_names:
-                a_calls = [c for c in target_calls if c.get("agent_name") == a]
-                if a_calls:
-                    avg_sc = round(sum(c.get("overall_score", 0) for c in a_calls) / len(a_calls), 1)
-                    resolved_cnt = sum(1 for c in a_calls if "fully" in str(c.get("resolution_status", "")).lower())
-                    res_rate = round((resolved_cnt / len(a_calls)) * 100, 1)
-                    stat_lines.append(f"- Agent '{a}': Handled {len(a_calls)} calls | Average Quality Score: {avg_sc}/100 | Resolution Rate: {res_rate}%")
-            agent_stats_summary = "Pre-Computed Agent Performance Stats:\n" + "\n".join(stat_lines) + "\n\n"
+        # Pre-compute Executive Intelligence Digest across target calls
+        executive_digest = self._build_executive_intelligence_digest(all_calls)
 
         call_docs = [self._format_call_doc(c) for c in target_calls]
 
@@ -160,14 +210,15 @@ Transcript Snippet:{transcript_text[:1200]}
 
         context_str = "\n======================\n".join(retrieved_texts)
 
-        prompt = f"""{agent_stats_summary}Retrieved Call Database Context:
+        prompt = f"""{executive_digest}
+Retrieved Specific Call Context:
 ======================
 {context_str}
 ======================
 
 User Query: {user_query}
 
-Answer the query based strictly on the retrieved call context and pre-computed agent performance stats above:"""
+Answer the user's query thoroughly using the executive intelligence digest and retrieved call context above:"""
 
         # Generate RAG response using LLM Provider
         answer = ""
@@ -182,7 +233,7 @@ Answer the query based strictly on the retrieved call context and pre-computed a
                         {"role": "user", "content": prompt}
                     ],
                     temperature=0.3,
-                    max_tokens=800
+                    max_tokens=950
                 )
                 answer = comp.choices[0].message.content
             except Exception as e:
@@ -199,12 +250,10 @@ Answer the query based strictly on the retrieved call context and pre-computed a
                 logger.warning(f"Gemini RAG call failed ({e}).")
 
         if not answer:
-            summary_lines = []
-            if agent_stats_summary:
-                summary_lines.append(agent_stats_summary)
+            summary_lines = [executive_digest]
             for c in retrieved_calls:
                 summary_lines.append(f"- [Call #{c.get('conversation_id')}] Agent: {c.get('agent_name')} | Customer: {c.get('customer_name')} ({c.get('customer_id')}) | Score: {c.get('overall_score')}/100 | Status: {c.get('resolution_status')}")
-            answer = f"Found {len(retrieved_calls)} relevant calls for your query:\n" + "\n".join(summary_lines)
+            answer = f"Executive Analysis for your query:\n" + "\n".join(summary_lines)
 
         return {
             "answer": answer,

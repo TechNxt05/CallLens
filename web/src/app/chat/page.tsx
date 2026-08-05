@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { queryRAG, RAGResponse } from "@/lib/api";
-import { BookOpen, Bot, User, Send, Sparkles, ChevronRight } from "lucide-react";
+import { BookOpen, Bot, User, Send, Sparkles, ChevronRight, Award, Lightbulb, MessageSquareQuote } from "lucide-react";
 
 interface Message {
   role: "user" | "assistant";
@@ -14,16 +14,19 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
-      content: "Hello! I am CallLens AI RAG Intelligence Engine. Ask me anything about your stored customer calls, refund policy complaints, customer resolution history, or agent compliance.",
+      content: "Hello! I am CallLens Executive Call Intelligence Engine. Ask me anything about agent efficiency, root causes of failed calls, common customer pain points, website self-service improvements, or customer support talking style guidelines.",
     },
   ]);
   const [inputQuery, setInputQuery] = useState("");
   const [loading, setLoading] = useState(false);
 
   const presets = [
+    "Which agents are performing best and why are they so efficient?",
+    "Why do some calls fail and what is going wrong in specific calls?",
+    "What are common customer problems and what should we improve on our website?",
+    "What should we improve in our Customer Support Talking Style and Scripting?",
+    "Analyze customer complaints regarding refund delays and policy timelines.",
     "What was the problem of Customer A?",
-    "Summarize common customer complaints regarding refund delays.",
-    "Show me calls where the agent contradicted Blue Stone refund policy timelines.",
   ];
 
   const handleSend = async (queryText?: string) => {
@@ -60,21 +63,24 @@ export default function ChatPage() {
         <div>
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-extrabold uppercase tracking-widest mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Semantic Vector Search & Synthesis</span>
+            <span>Executive Strategic Intelligence & Root Cause RAG</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight flex items-center space-x-2">
-            <span>RAG Call Intelligence AI Chatbot</span>
+            <span>Executive RAG Call Intelligence AI</span>
           </h1>
           <p className="text-slate-300 mt-1 text-xs sm:text-sm max-w-2xl">
-            Query stored customer calls, transcripts, sentiment trends, and policy compliance using TF-IDF vector search & LLMs.
+            Analyze agent efficiency, root causes of unresolved calls, website self-service UX recommendations, and support agent talking style improvements.
           </p>
         </div>
       </div>
 
-      {/* Preset Suggestion Chips */}
+      {/* Executive Preset Suggestion Chips */}
       <div className="space-y-2">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Analytics Prompts</div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center space-x-1.5">
+          <Lightbulb className="w-4 h-4 text-amber-500" />
+          <span>Executive Strategic Prompts</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {presets.map((p, idx) => (
             <button
               key={idx}
@@ -90,7 +96,7 @@ export default function ChatPage() {
 
       {/* Chat Messages Window */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200/80 min-h-[500px] flex flex-col justify-between space-y-6">
-        <div className="space-y-6 overflow-y-auto max-h-[550px] pr-2">
+        <div className="space-y-6 overflow-y-auto max-h-[580px] pr-2">
           {messages.map((m, idx) => (
             <div key={idx} className={`flex space-x-3.5 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
               {m.role === "assistant" && (
@@ -105,7 +111,7 @@ export default function ChatPage() {
                     : "bg-slate-50/90 border border-slate-200/80 text-slate-900 rounded-tl-none space-y-4 shadow-sm"
                 }`}
               >
-                <div>{m.content}</div>
+                <div className="whitespace-pre-wrap">{m.content}</div>
 
                 {m.retrieved && m.retrieved.length > 0 && (
                   <div className="pt-4 border-t border-slate-200/80 space-y-3">
@@ -121,7 +127,7 @@ export default function ChatPage() {
                             <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[10px]">{r.overall_score}/100</span>
                           </div>
                           <div className="text-slate-600">
-                            Customer: <strong>{r.customer_name || "Valued Customer"}</strong> ({r.customer_id})
+                            Customer: <strong>{r.customer_name || "Valued Customer"}</strong> | Agent: <strong>{r.agent_name || "Agent"}</strong>
                           </div>
                         </div>
                       ))}
@@ -137,9 +143,9 @@ export default function ChatPage() {
             </div>
           ))}
           {loading && (
-            <div className="flex items-center space-x-3 text-slate-500 text-xs font-bold italic p-3 bg-slate-50 rounded-2xl border border-slate-200/60 max-w-md">
+            <div className="flex items-center space-x-3 text-slate-500 text-xs font-bold italic p-3.5 bg-slate-50 rounded-2xl border border-slate-200/60 max-w-md">
               <Bot className="w-5 h-5 animate-spin text-sky-600" />
-              <span>RAG Engine searching vector index & synthesizing answer...</span>
+              <span>Analyzing executive intelligence digest & synthesizing strategic recommendations...</span>
             </div>
           )}
         </div>
@@ -151,7 +157,7 @@ export default function ChatPage() {
             value={inputQuery}
             onChange={(e) => setInputQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSend()}
-            placeholder="Ask a question about customer call records or policy compliance..."
+            placeholder="Ask e.g. Why is Alex efficient? What should we improve on our website or support talking style?"
             className="flex-1 px-5 py-3.5 rounded-2xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 shadow-inner"
           />
           <button

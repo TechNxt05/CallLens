@@ -29,6 +29,7 @@ export interface RAGResponse {
     conversation_id: string;
     customer_id?: string;
     customer_name?: string;
+    agent_name?: string;
     overall_score: number;
     resolution_status: string;
     final_verdict: string;
