@@ -38,7 +38,7 @@ def compute_inter_judge_agreement(
         return {
             "eval_mode": "dual_judge",
             "primary_judge": "groq_llama3_70b",
-            "secondary_judge": "gemini_2.0_flash",
+            "secondary_judge": "gemini_flash",
             "overall_agreement_score": 1.0,
             "per_metric_diff": {},
             "flagged_disagreements": [],
@@ -67,7 +67,7 @@ def compute_inter_judge_agreement(
     return {
         "eval_mode": "dual_judge",
         "primary_judge": "groq_llama3_70b",
-        "secondary_judge": "gemini_2.0_flash",
+        "secondary_judge": "gemini_flash",
         "overall_agreement_score": overall_agreement,
         "per_metric_diff": diffs,
         "flagged_disagreements": flagged_disagreements,
@@ -81,7 +81,7 @@ def compute_triple_judge_agreement(
     ollama_scores: Dict[str, int]
 ) -> Dict[str, Any]:
     """
-    Compute 3-way consensus agreement across Groq, Gemini, and Ollama.
+    Compute 3-way consensus agreement across Groq, Gemini, and Ollama/Fallback.
     """
     all_metrics = list(set(groq_scores.keys()).union(set(gemini_scores.keys())).union(set(ollama_scores.keys())))
 
@@ -105,7 +105,7 @@ def compute_triple_judge_agreement(
     return {
         "eval_mode": "triple_judge",
         "primary_judge": "groq_llama3_70b",
-        "secondary_judge": "gemini_2.0_flash",
+        "secondary_judge": "gemini_flash",
         "tertiary_judge": "ollama_llama3",
         "consensus_scores": consensus_scores,
         "flagged_disagreements": flagged_disagreements,
@@ -182,10 +182,15 @@ Pre-computed NLP Context:
 Evaluate this conversation and return ONLY valid JSON matching the specified schema.
 """
 
-        # Dual Judge Mode
+        # Dual Judge Mode (Groq + Gemini / Fallback)
         if eval_mode == "dual_judge":
-            groq_res = (self.groq_api_key and self._call_groq(system_prompt, user_prompt)) or self._rule_based_fallback(transcript_turns, nlp_context, rubric)
-            gemini_res = (self.gemini_api_key and self._call_gemini(system_prompt, user_prompt)) or self._rule_based_fallback(transcript_turns, nlp_context, rubric)
+            groq_res = self._call_groq(system_prompt, user_prompt) if self.groq_api_key else None
+            if not groq_res:
+                groq_res = self._rule_based_fallback(transcript_turns, nlp_context, rubric)
+
+            gemini_res = self._call_gemini(system_prompt, user_prompt) if self.gemini_api_key else None
+            if not gemini_res:
+                gemini_res = self._rule_based_fallback(transcript_turns, nlp_context, rubric)
 
             groq_scores = groq_res.get("metric_scores", {})
             gemini_scores = gemini_res.get("metric_scores", {})
@@ -196,9 +201,17 @@ Evaluate this conversation and return ONLY valid JSON matching the specified sch
 
         # Triple Judge Mode (Groq + Gemini + Ollama/Fallback Consensus)
         if eval_mode == "triple_judge":
-            groq_res = (self.groq_api_key and self._call_groq(system_prompt, user_prompt)) or self._rule_based_fallback(transcript_turns, nlp_context, rubric)
-            gemini_res = (self.gemini_api_key and self._call_gemini(system_prompt, user_prompt)) or self._rule_based_fallback(transcript_turns, nlp_context, rubric)
-            ollama_res = self._call_ollama(system_prompt, user_prompt) or self._rule_based_fallback(transcript_turns, nlp_context, rubric)
+            groq_res = self._call_groq(system_prompt, user_prompt) if self.groq_api_key else None
+            if not groq_res:
+                groq_res = self._rule_based_fallback(transcript_turns, nlp_context, rubric)
+
+            gemini_res = self._call_gemini(system_prompt, user_prompt) if self.gemini_api_key else None
+            if not gemini_res:
+                gemini_res = self._rule_based_fallback(transcript_turns, nlp_context, rubric)
+
+            ollama_res = self._call_ollama(system_prompt, user_prompt)
+            if not ollama_res:
+                ollama_res = self._rule_based_fallback(transcript_turns, nlp_context, rubric)
 
             groq_scores = groq_res.get("metric_scores", {})
             gemini_scores = gemini_res.get("metric_scores", {})
@@ -251,19 +264,26 @@ Evaluate this conversation and return ONLY valid JSON matching the specified sch
     def _call_gemini(self, system_prompt: str, user_prompt: str) -> Optional[Dict[str, Any]]:
         if not self.gemini_api_key:
             return None
-        try:
-            import google.generativeai as genai
-            genai.configure(api_key=self.gemini_api_key)
-            model = genai.GenerativeModel(
-                model_name="gemini-2.0-flash",
-                generation_config={"response_mime_type": "application/json"}
-            )
-            resp = model.generate_content(f"{system_prompt}\n\n{user_prompt}")
-            cleaned_text = clean_json_string(resp.text)
-            return json.loads(cleaned_text)
-        except Exception as e:
-            logger.warning(f"Gemini API call failed: {e}")
-            return None
+
+        # Try supported Gemini model names in sequence (gemini-1.5-flash -> gemini-2.0-flash)
+        model_names = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"]
+        for m_name in model_names:
+            try:
+                import google.generativeai as genai
+                genai.configure(api_key=self.gemini_api_key)
+                model = genai.GenerativeModel(
+                    model_name=m_name,
+                    generation_config={"response_mime_type": "application/json"}
+                )
+                resp = model.generate_content(f"{system_prompt}\n\n{user_prompt}")
+                cleaned_text = clean_json_string(resp.text)
+                parsed = json.loads(cleaned_text)
+                if parsed:
+                    return parsed
+            except Exception as e:
+                logger.warning(f"Gemini model '{m_name}' call failed: {e}")
+
+        return None
 
     def _call_ollama(self, system_prompt: str, user_prompt: str) -> Optional[Dict[str, Any]]:
         try:
@@ -274,7 +294,7 @@ Evaluate this conversation and return ONLY valid JSON matching the specified sch
                 "format": "json",
                 "stream": False
             }
-            resp = requests.post(url, json=payload, timeout=15)
+            resp = requests.post(url, json=payload, timeout=10)
             if resp.status_code == 200:
                 raw_text = resp.json().get("response", "{}")
                 cleaned_text = clean_json_string(raw_text)
