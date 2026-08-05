@@ -12,7 +12,7 @@ export default function DashboardPage() {
   const [customerName, setCustomerName] = useState("");
   const [agentName, setAgentName] = useState("Alex (Agent)");
   const [redactPii, setRedactPii] = useState(true);
-  const [evalMode, setEvalMode] = useState<"single" | "dual_judge">("single");
+  const [evalMode, setEvalMode] = useState<"single" | "dual_judge" | "triple_judge">("single");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +71,7 @@ Agent: Perfect! The refund has been authorized.`;
             Call Conversation Evaluation Dashboard
           </h1>
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Ingest customer service calls, run automated PII redaction, calculate multi-dimensional weighted quality scores, and inspect agent compliance using Groq & Gemini LLM judges.
+            Ingest customer service calls, run automated PII redaction, calculate multi-dimensional weighted quality scores, and inspect agent compliance using Groq, Gemini & Ollama LLM judges.
           </p>
         </div>
       </div>
@@ -271,6 +271,23 @@ Agent: Perfect! The refund has been authorized.`;
                     <div className="text-[11px] text-slate-500">Computes Cohen's kappa & disagreement alerts</div>
                   </div>
                 </label>
+
+                <label className={`flex items-center space-x-3 p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                  evalMode === "triple_judge" ? "bg-sky-50/80 border-sky-300 ring-2 ring-sky-500/20" : "border-slate-200 hover:bg-slate-50"
+                }`}>
+                  <input
+                    type="radio"
+                    name="evalMode"
+                    value="triple_judge"
+                    checked={evalMode === "triple_judge"}
+                    onChange={() => setEvalMode("triple_judge")}
+                    className="text-sky-600"
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-slate-900">Triple Judge Consensus (Groq + Gemini + Ollama)</div>
+                    <div className="text-[11px] text-slate-500">3-way multi-provider consensus scoring matrix</div>
+                  </div>
+                </label>
               </div>
             </div>
           </div>
@@ -396,9 +413,16 @@ Agent: Perfect! The refund has been authorized.`;
 
           {/* LLM Judge Verdict & Strengths */}
           <div className="p-8 bg-slate-900 text-white rounded-3xl shadow-xl space-y-6">
-            <div className="flex items-center space-x-2 text-sky-400 font-extrabold text-sm uppercase tracking-wider">
-              <Sparkles className="w-5 h-5" />
-              <span>LLM Judge Summary & Recommendations</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2 text-sky-400 font-extrabold text-sm uppercase tracking-wider">
+                <Sparkles className="w-5 h-5" />
+                <span>LLM Judge Summary & Recommendations</span>
+              </div>
+              {report.judge_agreement && (
+                <div className="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-extrabold text-sky-300">
+                  Mode: {report.judge_agreement.eval_mode?.toUpperCase()}
+                </div>
+              )}
             </div>
             <p className="text-sm text-slate-200 leading-relaxed bg-slate-800/60 p-5 rounded-2xl border border-slate-700/60">
               {report.final_verdict}
