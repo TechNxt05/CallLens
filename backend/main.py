@@ -48,6 +48,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["*"],
 )
 
 @app.on_event("startup")
@@ -72,14 +73,14 @@ def _str_val(val: Any, default: str = "") -> str:
         return str(val.default)
     return str(val)
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def root():
     return {
         "message": "CallLens API is online. Deployable on Render & Vercel.",
         "docs_url": "/docs"
     }
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health_check():
     groq_key = bool(os.getenv("GROQ_API_KEY"))
     hf_token = bool(os.getenv("HF_TOKEN"))
