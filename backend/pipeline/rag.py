@@ -3,6 +3,8 @@ import json
 import logging
 import numpy as np
 from typing import List, Dict, Any, Optional
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 from ..db import get_evaluations
 from .llm_judge import LLMJudge
 
@@ -18,20 +20,13 @@ If the context does not contain enough information to answer, state that clearly
 """
 
 class RAGEngine:
-    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5"):
+    """
+    Lightweight RAG Engine powered by TF-IDF Semantic Vector Retrieval + LLM Synthesis.
+    Optimized for zero PyTorch overhead on low-memory servers (Render Free Tier 512MB RAM).
+    """
+    def __init__(self, model_name: str = "tfidf-vector-search"):
         self.model_name = model_name
-        self.st_model = None
         self.judge = LLMJudge()
-
-    def _init_model(self):
-        if self.st_model is None:
-            try:
-                from sentence_transformers import SentenceTransformer
-                logger.info(f"Loading RAG SentenceTransformer model '{self.model_name}'...")
-                self.st_model = SentenceTransformer(self.model_name)
-            except Exception as e:
-                logger.warning(f"RAG embedding model failed ({e}). Fallback keyword search will be used.")
-                self.st_model = None
 
     def _format_call_doc(self, call: Dict[str, Any]) -> str:
         conv_id = call.get("conversation_id", "Unknown")
@@ -65,7 +60,6 @@ Transcript Snippet:{transcript_text[:1200]}
         top_k: int = 4,
         customer_id_filter: Optional[str] = None
     ) -> Dict[str, Any]:
-        self._init_model()
         all_calls = get_evaluations(limit=100, customer_id=customer_id_filter)
 
         if not all_calls:
@@ -76,31 +70,21 @@ Transcript Snippet:{transcript_text[:1200]}
 
         call_docs = [self._format_call_doc(c) for c in all_calls]
 
-        # Semantic Vector Search
-        retrieved_indices = []
-        if self.st_model:
-            try:
-                query_emb = self.st_model.encode([user_query])[0]
-                doc_embs = self.st_model.encode(call_docs, show_progress_bar=False)
+        # Lightweight TF-IDF Vector Semantic Search
+        try:
+            vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, stop_words="english")
+            corpus = [user_query] + call_docs
+            tfidf_matrix = vectorizer.fit_transform(corpus)
 
-                sims = [
-                    float(np.dot(query_emb, d_emb) / (np.linalg.norm(query_emb) * np.linalg.norm(d_emb)))
-                    for d_emb in doc_embs
-                ]
-                top_indices = np.argsort(sims)[::-1][:top_k]
-                retrieved_indices = list(top_indices)
-            except Exception as e:
-                logger.error(f"RAG vector embedding search failed: {e}")
+            query_vec = tfidf_matrix[0:1]
+            docs_matrix = tfidf_matrix[1:]
 
-        if not retrieved_indices:
-            # Fallback keyword overlap search
-            q_words = set(user_query.lower().split())
-            scores = []
-            for doc in call_docs:
-                d_words = set(doc.lower().split())
-                scores.append(len(q_words.intersection(d_words)))
-            top_indices = np.argsort(scores)[::-1][:top_k]
+            sims = cosine_similarity(query_vec, docs_matrix)[0]
+            top_indices = np.argsort(sims)[::-1][:top_k]
             retrieved_indices = list(top_indices)
+        except Exception as e:
+            logger.warning(f"TF-IDF vector search fallback: {e}")
+            retrieved_indices = list(range(min(top_k, len(all_calls))))
 
         retrieved_calls = [all_calls[i] for i in retrieved_indices]
         retrieved_texts = [call_docs[i] for i in retrieved_indices]
@@ -146,7 +130,6 @@ Answer the query based strictly on the retrieved call context above:"""
                 logger.warning(f"Gemini RAG call failed ({e}).")
 
         if not answer:
-            # Rule-based RAG synthesis fallback
             summary_lines = []
             for c in retrieved_calls:
                 summary_lines.append(f"- [Call #{c.get('conversation_id')}] Customer: {c.get('customer_name')} ({c.get('customer_id')}) | Score: {c.get('overall_score')}/100 | Status: {c.get('resolution_status')} | Verdict: {c.get('final_verdict')}")

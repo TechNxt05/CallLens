@@ -1,47 +1,40 @@
 import logging
 import numpy as np
 from typing import List, Dict, Any
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
 logger = logging.getLogger(__name__)
 
 class EmbeddingAnalyzer:
-    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5"):
+    """
+    Lightweight TF-IDF Cosine Similarity & Relevance Analyzer.
+    Optimized for low-memory cloud deployments (Render Free Tier 512MB RAM limit).
+    """
+    def __init__(self, model_name: str = "tfidf-fast"):
         self.model_name = model_name
-        self.model = None
-        self._is_initialized = False
-
-    def _init_model(self):
-        if not self._is_initialized:
-            try:
-                from sentence_transformers import SentenceTransformer
-                logger.info(f"Loading SentenceTransformer model '{self.model_name}'...")
-                self.model = SentenceTransformer(self.model_name)
-            except Exception as e:
-                logger.warning(f"Failed to load SentenceTransformer model ({e}). Using TF-IDF cosine similarity fallback.")
-                self.model = None
-            self._is_initialized = True
-
-    def _cosine_similarity(self, vec1: np.ndarray, vec2: np.ndarray) -> float:
-        norm1 = np.linalg.norm(vec1)
-        norm2 = np.linalg.norm(vec2)
-        if norm1 == 0 or norm2 == 0:
-            return 0.0
-        return float(np.dot(vec1, vec2) / (norm1 * norm2))
 
     def analyze_relevance_and_repetition(self, turns: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
         Compute turn-by-turn customer->agent response relevance and customer query repetition.
         """
-        self._init_model()
-        
-        turn_embeddings = []
-        if self.model:
-            texts = [t["text"] for t in turns]
-            try:
-                embeddings = self.model.encode(texts, show_progress_bar=False)
-                turn_embeddings = [np.array(e) for e in embeddings]
-            except Exception as e:
-                logger.error(f"Error encoding embeddings: {e}")
+        texts = [t["text"] for t in turns]
+        if not texts:
+            return {
+                "response_relevance_score": 80,
+                "relevance_details": [],
+                "flagged_repetitions": [],
+                "repetition_penalty_score": 100
+            }
+
+        # Calculate TF-IDF matrix (sublinear TF scaling, ngram range 1-2)
+        try:
+            vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, stop_words="english")
+            tfidf_matrix = vectorizer.fit_transform(texts)
+            sim_matrix = cosine_similarity(tfidf_matrix)
+        except Exception:
+            # Fallback character Jaccard similarity if single-word texts
+            sim_matrix = np.eye(len(texts))
 
         # 1. Response Relevance: Cosine similarity between Customer turn and immediate Agent turn
         relevance_scores = []
@@ -50,14 +43,7 @@ class EmbeddingAnalyzer:
             next_turn = turns[i+1]
 
             if curr_turn["role"] == "customer" and next_turn["role"] == "agent":
-                if turn_embeddings and i < len(turn_embeddings) and (i+1) < len(turn_embeddings):
-                    sim = self._cosine_similarity(turn_embeddings[i], turn_embeddings[i+1])
-                else:
-                    # Fallback text overlap Jaccard
-                    set1 = set(curr_turn["text"].lower().split())
-                    set2 = set(next_turn["text"].lower().split())
-                    sim = len(set1.intersection(set2)) / max(1, len(set1.union(set2)))
-                
+                sim = float(sim_matrix[i, i+1])
                 relevance_scores.append({
                     "customer_turn": curr_turn["turn_index"],
                     "agent_turn": next_turn["turn_index"],
@@ -79,14 +65,9 @@ class EmbeddingAnalyzer:
                 t1 = turns[idx1]
                 t2 = turns[idx2]
 
-                if turn_embeddings and idx1 < len(turn_embeddings) and idx2 < len(turn_embeddings):
-                    sim = self._cosine_similarity(turn_embeddings[idx1], turn_embeddings[idx2])
-                else:
-                    set1 = set(t1["text"].lower().split())
-                    set2 = set(t2["text"].lower().split())
-                    sim = len(set1.intersection(set2)) / max(1, len(set1.union(set2)))
+                sim = float(sim_matrix[idx1, idx2])
 
-                if sim > 0.85:
+                if sim > 0.65 and len(t2["text"].split()) > 3:
                     flagged_repetitions.append({
                         "type": "repetition",
                         "turn": t2["turn_index"],
