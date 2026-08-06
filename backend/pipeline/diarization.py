@@ -1,8 +1,96 @@
 import os
 import logging
+import json
+import re
 from typing import List, Dict, Any
 
 logger = logging.getLogger(__name__)
+
+DIARIZATION_SYSTEM_PROMPT = """You are CallLens AI Speaker Diarizer & Transcript Correction System.
+Analyze continuous raw audio transcript text from a Customer Service call.
+Identify the distinct speaker turns between AGENT and CUSTOMER.
+
+Rules:
+1. Split continuous text into distinct alternating speaker turns.
+2. Assign role as "agent" or "customer".
+3. Correct obvious phonetic transcription errors or missing punctuation while preserving original meaning.
+4. Output MUST be valid JSON array of objects with keys: "turn_index" (int, 1-based), "role" ("agent" or "customer"), and "text" (str).
+"""
+
+def llm_diarize_and_split(raw_text: str) -> List[Dict[str, Any]]:
+    """
+    LLM-powered speaker turn diarization and transcript correction.
+    Splits un-segmented continuous audio transcripts into distinct AGENT and CUSTOMER turns.
+    """
+    if not raw_text or len(raw_text.strip()) < 10:
+        return [{"turn_index": 1, "role": "agent", "text": raw_text}]
+
+    prompt = f"""Raw Audio Transcript to Diarize & Split:
+"{raw_text}"
+
+Return ONLY valid JSON array of turns:
+[
+  {{"turn_index": 1, "role": "agent", "text": "..."}},
+  {{"turn_index": 2, "role": "customer", "text": "..."}}
+]"""
+
+    groq_key = os.getenv("GROQ_API_KEY")
+    if groq_key:
+        try:
+            from groq import Groq
+            client = Groq(api_key=groq_key)
+            comp = client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[
+                    {"role": "system", "content": DIARIZATION_SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.1,
+                max_tokens=1000
+            )
+            raw_ans = comp.choices[0].message.content
+            clean_ans = re.sub(r"```(?:json)?\s*|\s*```", "", raw_ans).strip()
+            turns = json.loads(clean_ans)
+            if isinstance(turns, list) and len(turns) > 0:
+                for idx, t in enumerate(turns, 1):
+                    t["turn_index"] = idx
+                    t["role"] = "agent" if str(t.get("role", "")).lower() in ["agent", "rep", "speaker 0", "speaker_00"] else "customer"
+                return turns
+        except Exception as e:
+            logger.warning(f"Groq LLM diarization failed ({e}). Trying Gemini fallback.")
+
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    if gemini_key:
+        try:
+            import google.generativeai as genai
+            genai.configure(api_key=gemini_key)
+            model = genai.GenerativeModel("gemini-1.5-flash")
+            resp = model.generate_content(f"{DIARIZATION_SYSTEM_PROMPT}\n\n{prompt}")
+            clean_ans = re.sub(r"```(?:json)?\s*|\s*```", "", resp.text).strip()
+            turns = json.loads(clean_ans)
+            if isinstance(turns, list) and len(turns) > 0:
+                for idx, t in enumerate(turns, 1):
+                    t["turn_index"] = idx
+                    t["role"] = "agent" if str(t.get("role", "")).lower() in ["agent", "rep", "speaker 0", "speaker_00"] else "customer"
+                return turns
+        except Exception as e:
+            logger.warning(f"Gemini LLM diarization failed ({e}).")
+
+    # Regex/sentence heuristic fallback if LLMs fail
+    sentences = re.split(r"(?<=[.!?])\s+", raw_text)
+    fallback_turns = []
+    current_role = "agent"
+    for idx, s in enumerate(sentences, 1):
+        if s.strip():
+            fallback_turns.append({
+                "turn_index": len(fallback_turns) + 1,
+                "role": current_role,
+                "text": s.strip()
+            })
+            current_role = "customer" if current_role == "agent" else "agent"
+
+    return fallback_turns if fallback_turns else [{"turn_index": 1, "role": "agent", "text": raw_text}]
+
 
 class PyannoteDiarizer:
     def __init__(self, hf_token: str = None):
@@ -52,7 +140,6 @@ class PyannoteDiarizer:
             audio = AudioSegment.from_file(audio_path)
             duration_sec = len(audio) / 1000.0
             
-            # Detect non-silent chunks
             nonsilent = silence.detect_nonsilent(audio, min_silence_len=500, silence_thresh=-40)
             if not nonsilent:
                 return [{"speaker_id": "SPEAKER_00", "start": 0.0, "end": round(duration_sec, 2)}]

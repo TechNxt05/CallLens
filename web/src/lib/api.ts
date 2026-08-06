@@ -14,6 +14,12 @@ export interface EvaluationReport {
   flagged_issues: Array<{ type: string; turn: number; text: string; description?: string }>;
   redaction_log: Array<{ entity_type: string; masked_pattern: string; turn_index?: number }>;
   judge_agreement?: Record<string, any>;
+  stt_stats?: {
+    model_name?: string;
+    accuracy_score?: number;
+    diarization_confidence?: number;
+    rtf_latency?: number;
+  };
   top_topics_tfidf: string[];
   strengths: string[];
   weaknesses: string[];

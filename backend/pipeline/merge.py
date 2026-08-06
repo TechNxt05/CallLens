@@ -1,6 +1,7 @@
 import re
 import logging
 from typing import List, Dict, Any
+from .diarization import llm_diarize_and_split
 
 logger = logging.getLogger(__name__)
 
@@ -17,9 +18,24 @@ GREETING_PATTERNS = [
 def align_stt_and_diarization(stt_data: Dict[str, Any], diarization_segments: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     Align whisper segments/words with pyannote speaker segments using maximum timestamp overlap.
+    If diarization is un-segmented or produces 1 turn, runs LLM Diarization & Turn Separation pass!
     """
     whisper_segments = stt_data.get("segments", [])
-    if not diarization_segments:
+    if not diarization_segments or len(diarization_segments) <= 1:
+        full_text = stt_data.get("text", "")
+        # Run LLM-driven speaker turn diarization
+        llm_turns = llm_diarize_and_split(full_text)
+        if len(llm_turns) > 1:
+            grouped = []
+            for t in llm_turns:
+                grouped.append({
+                    "speaker_id": "SPEAKER_00" if t["role"] == "agent" else "SPEAKER_01",
+                    "start": 0.0,
+                    "end": 0.0,
+                    "text": t["text"]
+                })
+            return grouped
+
         return [{
             "speaker_id": "SPEAKER_00",
             "start": seg["start"],
@@ -81,6 +97,21 @@ def align_stt_and_diarization(stt_data: Dict[str, Any], diarization_segments: Li
     if current_turn:
         grouped_turns.append(current_turn)
 
+    # Check if final grouped turns collapsed into 1 turn - if so, run LLM Diarization
+    if len(grouped_turns) <= 1:
+        full_text = stt_data.get("text", "")
+        llm_turns = llm_diarize_and_split(full_text)
+        if len(llm_turns) > 1:
+            grouped = []
+            for t in llm_turns:
+                grouped.append({
+                    "speaker_id": "SPEAKER_00" if t["role"] == "agent" else "SPEAKER_01",
+                    "start": 0.0,
+                    "end": 0.0,
+                    "text": t["text"]
+                })
+            return grouped
+
     return grouped_turns
 
 def assign_roles(grouped_turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -130,9 +161,17 @@ def assign_roles(grouped_turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def parse_text_transcript(transcript_text: str) -> List[Dict[str, Any]]:
     """
     Parse raw transcript text (with 'Agent:', 'Customer:', 'Speaker 1:', etc. or plain lines).
-    1-indexed turn numbers (Turn #1, Turn #2, Turn #3...)
+    Runs LLM Diarization if raw text has no role prefixes.
     """
     lines = [line.strip() for line in transcript_text.strip().split("\n") if line.strip()]
+    has_role_prefixes = any(re.match(r"^(Agent|Customer|Rep|Representative|User|Client|Speaker\s*\d+|SPEAKER_\d+):", line, re.IGNORECASE) for line in lines)
+
+    if not has_role_prefixes and len(lines) == 1:
+        # Single continuous block of text - run LLM Diarization
+        llm_turns = llm_diarize_and_split(transcript_text)
+        if len(llm_turns) > 1:
+            return llm_turns
+
     raw_turns = []
     current_role = None
     current_speaker_id = None

@@ -80,6 +80,7 @@ class EvaluationReport(BaseModel):
     flagged_issues: List[FlaggedIssue] = []
     redaction_log: List[RedactionLogEntry] = []
     judge_agreement: Optional[dict] = {}
+    stt_stats: Optional[dict] = {}
     top_topics_tfidf: List[str] = []
     strengths: List[str] = []
     weaknesses: List[str] = []
