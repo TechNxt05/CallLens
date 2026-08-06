@@ -266,3 +266,104 @@ def get_evaluation_by_id(conversation_id: str) -> Optional[Dict[str, Any]]:
     if not row:
         return None
     return _parse_eval_row(row)
+
+def get_customer_profiles_summary() -> List[Dict[str, Any]]:
+    mongo_db = get_mongo_db()
+    if mongo_db is not None:
+        pipeline = [
+            {
+                "$group": {
+                    "_id": "$customer_id",
+                    "customer_id": {"$first": "$customer_id"},
+                    "customer_name": {"$first": "$customer_name"},
+                    "customer_phone": {"$first": "$customer_phone"},
+                    "total_calls": {"$sum": 1},
+                    "avg_overall_score": {"$avg": "$overall_score"},
+                    "last_call_date": {"$max": "$created_at"}
+                }
+            },
+            {"$sort": {"last_call_date": -1}}
+        ]
+        return list(mongo_db.evaluations.aggregate(pipeline))
+
+    init_db()
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT 
+            customer_id,
+            customer_name,
+            customer_phone,
+            COUNT(conversation_id) as total_calls,
+            AVG(overall_score) as avg_overall_score,
+            MAX(created_at) as last_call_date
+        FROM evaluations
+        GROUP BY customer_id
+        ORDER BY last_call_date DESC
+    """)
+    rows = cursor.fetchall()
+    results = [dict(r) for r in rows]
+    conn.close()
+    return results
+
+def save_rubric(rubric_dict: Dict[str, Any]):
+    mongo_db = get_mongo_db()
+    if mongo_db is not None:
+        mongo_db.rubrics.replace_one({"rubric_id": rubric_dict["rubric_id"]}, rubric_dict, upsert=True)
+        return
+
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    r_id = rubric_dict["rubric_id"]
+    name = rubric_dict["name"]
+    desc = rubric_dict.get("description", "")
+    metrics_json = json.dumps(rubric_dict.get("metrics", []))
+    is_def = 1 if rubric_dict.get("is_default") else 0
+
+    cursor.execute("""
+        INSERT OR REPLACE INTO rubrics (rubric_id, name, description, metric_definitions_json, is_default)
+        VALUES (?, ?, ?, ?, ?)
+    """, (r_id, name, desc, metrics_json, is_def))
+    conn.commit()
+    conn.close()
+
+def get_rubrics() -> List[Dict[str, Any]]:
+    mongo_db = get_mongo_db()
+    if mongo_db is not None:
+        return list(mongo_db.rubrics.find({}, {"_id": 0}).sort("is_default", -1))
+
+    init_db()
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rubrics ORDER BY is_default DESC, created_at DESC")
+    rows = cursor.fetchall()
+    
+    results = []
+    for r in rows:
+        item = dict(r)
+        item["metrics"] = json.loads(item["metric_definitions_json"]) if item.get("metric_definitions_json") else []
+        results.append(item)
+    conn.close()
+    return results
+
+def get_rubric_by_id(rubric_id: str) -> Optional[Dict[str, Any]]:
+    mongo_db = get_mongo_db()
+    if mongo_db is not None:
+        return mongo_db.rubrics.find_one({"rubric_id": rubric_id}, {"_id": 0})
+
+    init_db()
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM rubrics WHERE rubric_id = ?", (rubric_id,))
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    item = dict(row)
+    item["metrics"] = json.loads(item["metric_definitions_json"]) if item.get("metric_definitions_json") else []
+    return item
